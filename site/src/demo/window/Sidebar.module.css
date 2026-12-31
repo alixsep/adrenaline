@@ -1,0 +1,86 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--pane);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--heading);
+  padding: 0 6px 0 var(--inset);
+  color: var(--text);
+  font: 800 22px var(--display);
+}
+
+.head button {
+  color: var(--faint);
+}
+
+.lists {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  scrollbar-width: none;
+}
+
+.lists button {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 var(--inset);
+  color: var(--muted);
+}
+
+.lists span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lists svg,
+.lists small {
+  color: var(--faint);
+  font-size: var(--small);
+}
+
+.lists [aria-pressed="true"] {
+  background: var(--raised);
+  box-shadow: inset 3px 0 var(--record);
+  color: var(--text);
+}
+
+.lists [aria-pressed="true"] svg {
+  color: var(--record);
+}
+
+.lists button:focus-visible {
+  outline-offset: -2px;
+}
+
+.fold {
+  padding-bottom: 12px;
+}
+
+.fold button {
+  color: var(--faint);
+}
+
+.summary {
+  padding: 0 var(--inset);
+  color: var(--faint);
+  font-size: var(--small);
+  line-height: 32px;
+}
+
+@media (hover: hover) {
+  .lists [aria-pressed="false"]:hover,
+  .fold button:hover {
+    background: var(--hover);
+  }
+}

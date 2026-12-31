@@ -1,0 +1,79 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Choice, Cover, TextButton, Toggle } from "widgets.slint";
+import { Share } from "state.slint";
+
+component Row inherits HorizontalLayout {
+    in property <string> label;
+    height: 44px;
+    cross-axis-alignment: center;
+    Text { text: root.label; color: Theme.muted; horizontal-stretch: 1; }
+    @children
+}
+
+export component ShareOverlay inherits Rectangle {
+    background: #00000090;
+    TouchArea {
+        clicked => { Share.open = false; }
+        scroll-event(event) => { return accept; }
+    }
+    panel := Rectangle {
+        y: Math.max((parent.height - 320px) / 2, 8px);
+        width: 460px;
+        height: content.preferred-height;
+        background: Theme.pane;
+        border-radius: Theme.surface-radius;
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-blur: 22px;
+        drop-shadow-offset-y: 6px;
+        drop-shadow-color: #000000b0;
+        TouchArea { }
+        content := VerticalLayout {
+            Rectangle {
+                height: 64px;
+                background: Share.colour;
+                border-top-left-radius: Theme.surface-radius;
+                border-top-right-radius: Theme.surface-radius;
+                private property <length> text-x: Share.has-cover ? 70px : Theme.inset;
+                if Share.has-cover: Cover { x: Theme.inset; y: 10px; width: 44px; height: 44px; border-radius: 4px; source: Share.cover; present: true; }
+                Text { x: parent.text-x; y: 10px; width: parent.width - self.x - Theme.inset; text: Share.title; color: Theme.ink; font-family: Theme.display; font-size: 20px; font-weight: 800; overflow: elide; }
+                Text { x: parent.text-x; y: 35px; width: parent.width - self.x - Theme.inset; text: Share.note; color: Theme.ink.with-alpha(0.72); font-size: Theme.small; overflow: elide; }
+            }
+            VerticalLayout {
+                padding: Theme.inset;
+                padding-top: 6px;
+                if Share.can-convert && !Share.busy: Row {
+                    label: "Format";
+                    Choice { options: ["Original", "MP3", "AAC", "Opus", "FLAC"]; chosen: Share.format; choose(row) => { Share.choose-format(row); } }
+                }
+                if Share.can-convert && !Share.busy && Share.has-quality: Row {
+                    label: "Quality in kbit/s";
+                    Choice { options: ["128", "192", "256", "320"]; chosen: Share.quality; choose(row) => { Share.choose-quality(row); } }
+                }
+                if Share.can-convert && !Share.busy: Row {
+                    label: "Include title, artist, cover and other details";
+                    Toggle { label: "Include details"; fill: Share.colour; on: Share.keeps-details; toggled => { Share.toggle-details(); } }
+                }
+                if !Share.can-convert: Row { label: "Install ffmpeg to share in other formats."; }
+                if Share.busy: Row {
+                    label: Share.done + " of " + Share.total + " ready";
+                    Rectangle {
+                        width: 240px;
+                        height: 4px;
+                        background: Theme.raised;
+                        Rectangle { x: 0; width: parent.width * Share.done / Math.max(Share.total, 1); background: Share.colour; }
+                    }
+                }
+                Rectangle { height: 8px; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: Share.busy ? "" : Share.size; color: Theme.faint; vertical-alignment: center; horizontal-stretch: 1; }
+                    if !Share.busy: TextButton { text: "Save to a folder"; icon: Icons.folder; clicked => { Share.save(); } }
+                    if !Share.busy: TextButton { text: "Copy"; icon: Icons.duplicate; primary: true; fill: Share.colour; clicked => { Share.copy(); } }
+                    if Share.busy: TextButton { text: "Cancel"; clicked => { Share.cancel(); } }
+                }
+            }
+        }
+    }
+}

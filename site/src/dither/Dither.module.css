@@ -1,0 +1,13 @@
+.area {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--record);
+  pointer-events: none;
+}
+
+.canvas {
+  display: block;
+  max-width: none;
+  image-rendering: pixelated;
+}

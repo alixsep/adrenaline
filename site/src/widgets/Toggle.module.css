@@ -1,0 +1,27 @@
+.toggle {
+  flex: none;
+  width: 42px;
+  height: 24px;
+  padding: 4px;
+  border-radius: var(--control-radius);
+  background: var(--raised);
+}
+
+.toggle::after {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--faint);
+  transition: translate 0.11s ease-out;
+}
+
+.toggle[aria-checked="true"] {
+  background: var(--record);
+}
+
+.toggle[aria-checked="true"]::after {
+  background: var(--ink);
+  translate: 18px;
+}

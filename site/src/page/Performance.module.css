@@ -1,0 +1,113 @@
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: #232326;
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 18px var(--inset) 20px;
+  background: var(--pane);
+}
+
+.chart h3 {
+  font: 800 34px/36px var(--display);
+}
+
+.chart > p {
+  grid-column: 1 / -1;
+  color: var(--faint);
+}
+
+.race {
+  height: var(--control);
+  padding: 0 12px;
+  border-radius: var(--control-radius);
+  background: #ffffff0a;
+  color: var(--muted);
+}
+
+.chart dl {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.chart dl > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 12px;
+  color: var(--muted);
+}
+
+.chart dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.chart dl > div::after {
+  content: "";
+  grid-column: 1 / -1;
+  width: max(2px, var(--part) * 100%);
+  height: 10px;
+  border-radius: 0 4px 4px 0;
+  background: #63626a;
+  transform-origin: left;
+}
+
+.chart .ours {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.chart .ours::after {
+  background: var(--record);
+}
+
+.racing > div::after {
+  animation: race var(--time) linear;
+}
+
+.racing dd {
+  animation: arrive 1ms var(--time) step-end backwards;
+}
+
+@keyframes race {
+  from {
+    scale: 0 1;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.method {
+  max-width: 78em;
+  padding: 18px var(--inset) 0;
+  color: var(--faint);
+}
+
+.method a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .race:hover {
+    background: #ffffff18;
+    color: var(--text);
+  }
+}
+
+@media (width < 760px) {
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

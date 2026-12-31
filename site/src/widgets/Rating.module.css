@@ -1,0 +1,28 @@
+.rating {
+  display: flex;
+}
+
+.rating button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 32px;
+}
+
+.lit {
+  color: var(--record);
+}
+
+.unlit {
+  color: #ffffff24;
+}
+
+@media (hover: hover) {
+  .rating:hover button {
+    color: var(--record);
+  }
+
+  .rating button:hover ~ button {
+    color: #ffffff24;
+  }
+}

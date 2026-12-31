@@ -1,0 +1,150 @@
+import { Theme } from "theme.slint";
+import { SolidButton, TextButton, Tooltip } from "widgets.slint";
+import { Drag, Hint, Menu, Preferences, Question, Shell, Updates } from "state.slint";
+
+export component DragGhost inherits Rectangle {
+    x: Drag.x + 14px;
+    y: Drag.y + 10px;
+    width: Math.min(label.preferred-width + 24px, 280px);
+    height: 32px;
+    background: Theme.text;
+    border-radius: Theme.control-radius;
+    label := Text { x: 12px; width: parent.width - 24px; text: Drag.label; color: Theme.ink; font-weight: 700; overflow: elide; }
+}
+
+component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <string> message;
+    callback dismissed;
+
+    background: #00000090;
+    TouchArea {
+        clicked => { root.dismissed(); }
+        scroll-event(event) => { return accept; }
+    }
+    Rectangle {
+        width: 520px;
+        height: content.preferred-height;
+        background: Theme.pane;
+        border-radius: Theme.surface-radius;
+        border-width: 1px;
+        border-color: Theme.line;
+        accessible-role: groupbox;
+        accessible-label: root.title + " " + root.message;
+        TouchArea { }
+        content := VerticalLayout {
+            padding: 24px;
+            spacing: 10px;
+            Text { text: root.title; color: Theme.text; font-family: Theme.display; font-size: 26px; font-weight: 800; wrap: word-wrap; }
+            Text { text: root.message; color: Theme.muted; wrap: word-wrap; }
+            @children
+        }
+    }
+}
+
+component Answers inherits HorizontalLayout {
+    padding-top: 8px;
+    alignment: end;
+    spacing: 6px;
+}
+
+/// Another system reaches a music folder under a path that leads nowhere here.
+export component LostFolderOverlay inherits Dialog {
+    title: "Where is your music on this computer?";
+    message: "Another system keeps it in a folder that is not here. Choose the same folder, and your songs are back with their ratings and playlists.";
+    Text { text: Preferences.folders[Preferences.lost-folder].path; color: Theme.text; overflow: elide; }
+    Answers {
+        TextButton { text: "Later"; quiet: true; clicked => { Preferences.looks-later = true; } }
+        TextButton { text: "Choose folder"; primary: true; clicked => { Preferences.find-folder(Preferences.lost-folder); } }
+    }
+}
+
+export component QuestionOverlay inherits Dialog {
+    title: Question.title;
+    message: Question.message;
+    dismissed => { Question.open = false; }
+    Answers {
+        TextButton { text: "Cancel"; quiet: true; clicked => { Question.open = false; } }
+        TextButton { text: Question.answer; primary: true; fill: Theme.danger; clicked => { Question.agree(); } }
+    }
+}
+
+export component UpdateOverlay inherits Dialog {
+    init => { Updates.takes-keys = false; }
+    Timer { interval: 1s; running: !Updates.takes-keys; triggered => { Updates.takes-keys = true; } }
+    title: Updates.can-install ? "Adrenaline " + Updates.version + " is ready" : "Adrenaline " + Updates.version + " is out";
+    message: Updates.problem != "" ? Updates.problem + " You can also get it from its page."
+        : !Updates.can-install ? "This copy cannot update itself. Get the new version the way you got this one, or from its page."
+        : Updates.needs-password ? "Adrenaline asks for your password, starts again and goes on where it was."
+        : "It takes a few seconds. Adrenaline starts again and goes on where it was.";
+    dismissed => { if (!Updates.installing) { Updates.open = false; } }
+    HorizontalLayout {
+        padding-top: 8px;
+        padding-left: -12px;
+        spacing: 6px;
+        TextButton { text: "What is new"; quiet: true; clicked => { Updates.open-page(); } }
+        Rectangle { horizontal-stretch: 1; }
+        TextButton { text: "Later"; quiet: true; enabled: !Updates.installing; clicked => { Updates.open = false; } }
+        TextButton { text: !Updates.can-install ? "Open the page" : Updates.installing ? "Updating" : Updates.problem != "" ? "Try again" : "Update and restart"; primary: true; enabled: !Updates.installing; clicked => { Updates.install(); } }
+    }
+}
+
+export component Notice inherits Rectangle {
+    height: 44px;
+    width: line.preferred-width;
+    background: Theme.text;
+    border-radius: Theme.surface-radius;
+    line := HorizontalLayout {
+        padding: 6px;
+        padding-left: 16px;
+        spacing: 16px;
+        Text { text: Shell.notice; color: Theme.ink; vertical-alignment: center; }
+        if Shell.notice-action != "": SolidButton { text: Shell.notice-action; clicked => { Shell.notice-accepted(); } }
+        if Shell.notice-action == "": Rectangle { width: 4px; }
+    }
+}
+
+/// Shows one hint at a time, always inside the window. After the first one its neighbours answer at once.
+export component HintLayer inherits Rectangle {
+    in property <bool> has-pointer;
+    in property <length> pointer-x;
+    in property <length> pointer-y;
+    private property <bool> is-near: has-pointer && !Menu.open && !Drag.active && Hint.covers(pointer-x, pointer-y);
+    private property <bool> is-awake;
+    private property <length> gap: 4px;
+    private property <length> below: Hint.y + Hint.foot + gap;
+
+    Timer {
+        interval: root.is-awake ? 300ms : 500ms;
+        running: root.is-near != root.is-awake;
+        triggered => { root.is-awake = root.is-near; }
+    }
+    if root.is-near && root.is-awake: Tooltip {
+        x: Math.round(Math.clamp(Hint.x + (Hint.width - self.width) / 2, root.gap, root.width - self.width - root.gap) / 1phx) * 1phx;
+        y: Math.round((root.below + self.height + root.gap <= root.height ? root.below : Hint.y - self.height - root.gap) / 1phx) * 1phx;
+        visible: self.y >= 0px && self.width + 2 * root.gap <= root.width;
+        text: Hint.text;
+        keys: Hint.keys;
+    }
+}
+
+component Edge inherits TouchArea {
+    in property <int> direction;
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) { Shell.resize(self.direction); }
+    }
+}
+
+export component ResizeEdges inherits Rectangle {
+    private property <length> grip: 5px;
+    private property <length> bottom-grip: Shell.mini ? 3px : grip;
+    private property <length> corner: 12px;
+    Edge { direction: 0; x: 0; y: 0; width: 100%; height: root.grip; mouse-cursor: ns-resize; }
+    Edge { direction: 1; x: 0; y: parent.height - root.bottom-grip; width: 100%; height: root.bottom-grip; mouse-cursor: ns-resize; changed has-hover => { Shell.bottom-edge-hovered = self.has-hover; } }
+    Edge { direction: 2; x: 0; y: 0; width: root.grip; height: 100%; mouse-cursor: ew-resize; }
+    Edge { direction: 3; x: parent.width - root.grip; y: 0; width: root.grip; height: 100%; mouse-cursor: ew-resize; }
+    Edge { direction: 4; x: 0; y: 0; width: root.corner; height: root.corner; mouse-cursor: nwse-resize; }
+    Edge { direction: 5; x: parent.width - root.corner; y: 0; width: root.corner; height: root.corner; mouse-cursor: nesw-resize; }
+    Edge { direction: 6; x: 0; y: parent.height - root.corner; width: root.corner; height: root.corner; mouse-cursor: nesw-resize; }
+    Edge { direction: 7; x: parent.width - root.corner; y: parent.height - root.corner; width: root.corner; height: root.corner; mouse-cursor: nwse-resize; }
+}

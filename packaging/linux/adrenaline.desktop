@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Adrenaline
+GenericName=Music Player
+Comment=Play your music and keep the collection in order
+Exec=adrenaline
+Icon=adrenaline
+Categories=AudioVideo;Audio;Player;
+Keywords=music;player;audio;songs;tags;lyrics;equalizer;playlist;library;mp3;flac;
+StartupWMClass=adrenaline
+Terminal=false

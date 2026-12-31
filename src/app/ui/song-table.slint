@@ -1,0 +1,179 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Cover, Icon, Stars, WayBack } from "widgets.slint";
+import { ListView } from "scrolling.slint";
+import { Drag, DragSource, Songs, SortColumn } from "state.slint";
+
+component Cell inherits Text {
+    height: 100%;
+    vertical-alignment: center;
+    overflow: elide;
+    color: Theme.muted;
+}
+
+component Heading inherits Rectangle {
+    in property <string> text;
+    in property <SortColumn> column;
+    in property <TextHorizontalAlignment> alignment: left;
+    private property <bool> chosen: Songs.sorted-by == root.column;
+
+    Text {
+        width: 100%;
+        height: 100%;
+        vertical-alignment: center;
+        horizontal-alignment: root.alignment;
+        overflow: elide;
+        font-size: Theme.small;
+        text: root.text + (root.chosen ? (Songs.descending ? " ↓" : " ↑") : "");
+        color: root.chosen ? Theme.record : touch.has-hover ? Theme.text : Theme.faint;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { Songs.sort(root.column); } }
+}
+
+export component SongTable inherits Rectangle {
+    private property <bool> has-album: Songs.with-album && self.width > 520px;
+    private property <bool> has-year: Songs.with-year && self.width > 760px;
+    private property <bool> has-genre: Songs.with-genre && self.width > 900px;
+    private property <bool> has-added: Songs.with-added && self.width > 960px;
+    private property <bool> has-plays: Songs.with-plays && self.width > 1040px;
+    private property <bool> has-rating: Songs.with-rating && self.width > 640px;
+    private property <length> lead: Songs.reorderable ? 40px : 0px;
+    private property <length> text-start: lead + Theme.row + 12px;
+    private property <length> tail: 48px + Theme.inset + (has-year ? 56px : 0px) + (has-added ? 104px : 0px) + (has-plays ? 52px : 0px) + (has-rating ? 100px : 0px);
+    private property <length> room: self.width - text-start - tail;
+    private property <float> shares: 1.0 + 0.72 + (has-album ? 0.72 : 0) + (has-genre ? 0.4 : 0);
+    private property <length> title-width: room / shares;
+    private property <length> artist-x: text-start + title-width;
+    private property <length> artist-width: room * 0.72 / shares;
+    private property <length> album-x: artist-x + artist-width;
+    private property <length> album-width: has-album ? room * 0.72 / shares : 0px;
+    private property <length> genre-x: album-x + album-width;
+    private property <length> genre-width: has-genre ? room * 0.4 / shares : 0px;
+    private property <length> year-x: genre-x + genre-width;
+    private property <length> added-x: year-x + (has-year ? 56px : 0px);
+    private property <length> plays-x: added-x + (has-added ? 104px : 0px);
+    private property <length> rating-x: plays-x + (has-plays ? 52px : 0px) + 6px;
+    private property <length> length-x: plays-x + (has-plays ? 52px : 0px) + (has-rating ? 100px : 0px);
+    private property <length> pressed-x;
+    private property <length> pressed-y;
+    private property <int> reveals: Songs.reveals;
+    changed reveals => { root.reveal(Songs.reveal-row, Songs.reveals-smoothly ? ScrollBehavior.smooth : ScrollBehavior.instant); }
+
+    function reveal(row: int, behavior: ScrollBehavior) {
+        list.ensure-row-visible(row * Theme.row + list.content-y < 2 * Theme.row ? Math.max(0, row - 2) : Math.min(Songs.count - 1, row + 2), behavior);
+    }
+
+    Rectangle {
+        y: 0;
+        height: Theme.heading;
+        if Songs.reorderable: Heading { x: 0; width: 34px; text: "#"; alignment: right; column: SortColumn.position; }
+        Heading { x: root.text-start; width: root.title-width - 14px; text: "Title"; column: SortColumn.title; }
+        Heading { x: root.artist-x; width: root.artist-width - 14px; text: "Artist"; column: SortColumn.artist; }
+        if root.has-album: Heading { x: root.album-x; width: root.album-width - 14px; text: "Album"; column: SortColumn.album; }
+        if root.has-genre: Heading { x: root.genre-x; width: root.genre-width - 14px; text: "Genre"; column: SortColumn.genre; }
+        if root.has-year: Heading { x: root.year-x; width: 42px; text: "Year"; column: SortColumn.year; }
+        if root.has-added: Heading { x: root.added-x; width: 90px; text: "Added"; column: SortColumn.added; }
+        if root.has-plays: Heading { x: root.plays-x; width: 42px; text: "Plays"; alignment: right; column: SortColumn.plays; }
+        if root.has-rating: Heading { x: root.rating-x; width: 80px; text: "Rating"; column: SortColumn.rating; }
+        Heading { x: root.length-x; width: 48px; text: "Length"; alignment: right; column: SortColumn.duration; }
+    }
+
+    list := ListView {
+        place: Songs.place;
+        row-height: Theme.row;
+        x: 0;
+        y: Theme.heading;
+        width: 100%;
+        height: parent.height - Theme.heading;
+        for song[index] in Songs.rows: row := Rectangle {
+            property <bool> rated;
+            property <bool> hovered: rated || touch.has-hover || cover-touch.has-hover;
+            height: Theme.row;
+            background: song.selected ? Theme.record.with-alpha(0.2) : hovered && !Drag.active ? Theme.hover : transparent;
+            accessible-role: list-item;
+            accessible-label: song.title;
+
+            touch := TouchArea {
+                pointer-event(event) => {
+                    if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                        Songs.menu(index, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                    }
+                    if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                        root.pressed-x = self.mouse-x;
+                        root.pressed-y = self.mouse-y;
+                        Songs.press(index, event.modifiers.control, event.modifiers.shift);
+                    }
+                    if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                        if (Drag.active) { Drag.finish(); } else { Songs.release(index, event.modifiers.control, event.modifiers.shift); }
+                    }
+                    if (event.kind == PointerEventKind.cancel) { Drag.active = false; }
+                }
+                moved => {
+                    if (self.pressed) {
+                        if (!Drag.active && (abs(self.mouse-x - root.pressed-x) > 6px || abs(self.mouse-y - root.pressed-y) > 6px)) {
+                            Drag.start(DragSource.songs, index);
+                        }
+                        Drag.x = self.absolute-position.x + self.mouse-x;
+                        Drag.y = self.absolute-position.y + self.mouse-y;
+                    }
+                }
+                double-clicked => { Songs.play(index); }
+            }
+
+            if song.current: Rectangle { x: 0; width: 3px; background: Theme.record; }
+            if Songs.reorderable: Cell { x: 0; width: 32px; text: song.number; color: Theme.faint; horizontal-alignment: right; font-size: Theme.small; }
+            Cover {
+                x: root.lead;
+                width: Theme.row;
+                height: Theme.row;
+                source: song.cover;
+                present: song.has-cover;
+                cover-touch := TouchArea { mouse-cursor: pointer; clicked => { Songs.play(index); } }
+                if row.hovered: Rectangle { background: #000000a0; Icon { commands: Icons.play; size: 16px; tint: Theme.text; } }
+            }
+            Cell { x: root.text-start; width: root.title-width - 14px; text: song.title; color: song.current ? Theme.record : Theme.text; font-weight: song.current ? 700 : 400; }
+            Cell { x: root.artist-x; width: root.artist-width - 14px; text: song.artist; }
+            if root.has-album: Cell { x: root.album-x; width: root.album-width - 14px; text: song.album; }
+            if root.has-genre: Cell { x: root.genre-x; width: root.genre-width - 14px; text: song.genre; color: Theme.faint; }
+            if root.has-year: Cell { x: root.year-x; width: 42px; text: song.year; color: Theme.faint; }
+            if root.has-added: Cell { x: root.added-x; width: 90px; text: song.added; color: Theme.faint; }
+            if root.has-plays: Cell { x: root.plays-x; width: 42px; text: song.plays; color: Theme.faint; horizontal-alignment: right; }
+            if root.has-rating: Stars {
+                x: root.rating-x;
+                rating: song.rating;
+                offered: row.hovered;
+                changed has-hover => { row.rated = self.has-hover; }
+                rate(stars) => { Songs.rate(index, stars); }
+            }
+            Cell { x: root.length-x; width: 48px; text: song.duration; color: Theme.faint; horizontal-alignment: right; }
+        }
+    }
+
+    WayBack {
+        text: "Current song";
+        wanted: Songs.current >= 0 && !Drag.active;
+        y: Theme.heading;
+        height: list.height;
+        row-y: Songs.current * Theme.row + list.content-y;
+        row-height: Theme.row;
+        clicked => { root.reveal(Songs.current, ScrollBehavior.smooth); }
+    }
+
+    drop-zone := Rectangle {
+        x: 0;
+        y: Theme.heading;
+        width: 100%;
+        height: parent.height - Theme.heading;
+        private property <bool> over: Songs.reorderable && Drag.covers(self.absolute-position.x, self.absolute-position.y, self.width, self.height);
+        private property <int> target: !over ? -1 : Math.clamp(Math.round((Drag.y - self.absolute-position.y - list.content-y) / Theme.row), 0, Songs.count);
+        changed target => { Drag.song = self.target; }
+        if self.target >= 0: Rectangle { x: 0; y: drop-zone.target * Theme.row + list.content-y - 1px; width: 100%; height: 3px; background: Theme.record; }
+        Timer {
+            interval: 25ms;
+            running: drop-zone.over && (Drag.y < drop-zone.absolute-position.y + 40px || Drag.y > drop-zone.absolute-position.y + drop-zone.height - 40px);
+            triggered => {
+                list.content-y = Math.clamp(list.content-y + (Drag.y < drop-zone.absolute-position.y + 40px ? 12px : -12px), Math.min(0px, list.height - Songs.count * Theme.row), 0px);
+            }
+        }
+    }
+}

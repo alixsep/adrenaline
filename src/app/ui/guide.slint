@@ -1,0 +1,246 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, TextButton, Toggle } from "widgets.slint";
+import { Guide, Inbox, Preferences } from "state.slint";
+
+struct FileLine { depth: int, icon: string, text: string }
+
+component Caption inherits Text {
+    x: 24px;
+    y: 20px;
+    font-family: Theme.display;
+    font-size: 22px;
+    font-weight: 800;
+    overflow: elide;
+}
+
+/// A column of files, on the song's colour when it shows how things end up.
+component Files inherits Rectangle {
+    in property <string> title;
+    in property <[FileLine]> lines;
+    in property <bool> is-result;
+    private property <length> line-height: Math.round(Math.clamp((self.height - 80px) / 9, 28px, 42px) / 1px) * 1px;
+    private property <color> tint: is-result ? Theme.ink : Theme.muted;
+
+    background: is-result ? Theme.record : Theme.pane;
+    clip: true;
+    Caption { width: parent.width - 48px; text: root.title; color: root.is-result ? Theme.ink : Theme.text; }
+    for line[index] in root.lines: Rectangle {
+        y: 60px + index * root.line-height;
+        height: root.line-height;
+        Icon { x: 24px + line.depth * 20px; size: 16px; commands: line.icon; tint: root.tint; }
+        Text { x: 50px + line.depth * 20px; width: parent.width - self.x - 14px; height: 100%; text: line.text; color: root.tint; font-weight: root.is-result ? 700 : 400; overflow: elide; vertical-alignment: center; }
+    }
+    @children
+}
+
+component FolderPicture inherits Rectangle {
+    HorizontalLayout {
+        Files {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            title: "The usual way";
+            lines: [
+                { depth: 0, icon: Icons.folder, text: "Night Ferry" },
+                { depth: 1, icon: Icons.folder, text: "Harbour (2019)" },
+                { depth: 2, icon: Icons.file, text: "03 lanterns.mp3" },
+                { depth: 2, icon: Icons.file, text: "lanterns (1).mp3" },
+                { depth: 1, icon: Icons.folder, text: "Harbour [Deluxe]" },
+                { depth: 2, icon: Icons.file, text: "Lanterns new.mp3" },
+                { depth: 0, icon: Icons.folder, text: "Various" },
+                { depth: 1, icon: Icons.folder, text: "misc" },
+                { depth: 2, icon: Icons.file, text: "track07.flac" },
+            ];
+        }
+        Files {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            is-result: true;
+            title: "One flat folder";
+            lines: [
+                { depth: 0, icon: Icons.note, text: "Night Ferry - Lanterns.mp3" },
+                { depth: 0, icon: Icons.note, text: "Night Ferry - Slow Tide.mp3" },
+                { depth: 0, icon: Icons.note, text: "Paper Lions - Northbound.flac" },
+                { depth: 0, icon: Icons.note, text: "Paper Lions, Night Ferry - Embers.flac" },
+                { depth: 0, icon: Icons.note, text: "The Quiet Hours - Glass.flac" },
+                { depth: 0, icon: Icons.note, text: "The Quiet Hours - Undertow.flac" },
+                { depth: 0, icon: Icons.note, text: "Vera Moss - Satellite.mp3" },
+                { depth: 0, icon: Icons.note, text: "Vera Moss - Winter Sun.mp3" },
+            ];
+        }
+    }
+}
+
+component LibraryPicture inherits Rectangle {
+    HorizontalLayout {
+        Files {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            title: "Your music";
+            lines: [
+                { depth: 0, icon: Icons.note, text: "Night Ferry - Lanterns.mp3" },
+                { depth: 0, icon: Icons.note, text: "Paper Lions - Northbound.flac" },
+                { depth: 0, icon: Icons.note, text: "Vera Moss - Satellite.mp3" },
+            ];
+        }
+        Files {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            is-result: true;
+            title: "Your library";
+            lines: [
+                { depth: 0, icon: Icons.most-played, text: "Plays and ratings" },
+                { depth: 0, icon: Icons.playlist, text: "Playlists" },
+                { depth: 0, icon: Icons.lyrics, text: "Lyrics" },
+                { depth: 0, icon: Icons.sliders, text: "Rules, and what you answered" },
+                { depth: 0, icon: Icons.undo, text: "Originals, to undo changes" },
+            ];
+        }
+    }
+}
+
+component InboxPicture inherits Rectangle {
+    HorizontalLayout {
+        Files {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            title: "Inbox";
+            lines: [
+                { depth: 0, icon: Icons.file, text: "embers (final).flac" },
+                { depth: 0, icon: Icons.file, text: "track07.flac" },
+            ];
+        }
+        Files {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            background: Theme.raised;
+            title: "Checked";
+            lines: [
+                { depth: 0, icon: Icons.check, text: "Details filled in" },
+                { depth: 0, icon: Icons.check, text: "Has a cover" },
+                { depth: 0, icon: Icons.check, text: "Good quality" },
+                { depth: 0, icon: Icons.check, text: "Not a duplicate" },
+            ];
+        }
+        Files {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            is-result: true;
+            title: "Music";
+            lines: [
+                { depth: 0, icon: Icons.note, text: "Paper Lions, Night Ferry - Embers.flac" },
+                { depth: 0, icon: Icons.note, text: "Paper Lions - Northbound.flac" },
+            ];
+        }
+    }
+}
+
+component Rule inherits Rectangle {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> note;
+    Icon { x: 24px; commands: root.icon; size: 20px; tint: Theme.record; }
+    Text { x: 60px; y: parent.height / 2 - 20px; width: parent.width - 74px; text: root.title; color: Theme.text; font-weight: 700; overflow: elide; }
+    Text { x: 60px; y: parent.height / 2 + 1px; width: parent.width - 74px; text: root.note; color: Theme.muted; font-size: Theme.small; overflow: elide; }
+}
+
+component RulesPicture inherits Rectangle {
+    background: Theme.pane;
+    clip: true;
+    VerticalLayout {
+        y: 12px;
+        height: Math.min(parent.height - 24px, 440px);
+        Rule { icon: Icons.folder; title: "No subfolders"; note: "Albums, artists and genres come from the details inside each file."; }
+        Rule { icon: Icons.file; title: "Files are named Artist - Title"; note: "You can find any song outside Adrenaline too."; }
+        Rule { icon: Icons.person; title: "One spelling for each artist and genre"; note: "“Beyonce” and “Beyoncé” are one artist, not two."; }
+        Rule { icon: Icons.duplicate; title: "Every song once"; note: "Copies are pointed out, and you decide what to do with them."; }
+        Rule { icon: Icons.sliders; title: "Good quality, complete details"; note: "You set how strict this is in Settings, under Rules."; }
+    }
+}
+
+component FolderChoice inherits Rectangle {
+    in property <string> folder;
+    in property <string> note;
+    in property <string> hint;
+    in property <string> action;
+    callback choose;
+
+    height: 60px;
+    background: Theme.pane;
+    border-radius: Theme.control-radius;
+    Icon { x: 16px; commands: root.folder == "" ? Icons.folder : Icons.check; size: 20px; tint: root.folder == "" ? Theme.faint : Theme.record; }
+    Text { x: 50px; y: root.note == "" ? 0px : 11px; width: button.x - 62px; height: root.note == "" ? parent.height : self.preferred-height; text: root.folder == "" ? root.hint : root.folder; color: root.folder == "" ? Theme.muted : Theme.text; vertical-alignment: center; overflow: elide; }
+    if root.note != "": Text { x: 50px; y: 31px; width: button.x - 62px; text: root.note; color: Theme.faint; font-size: Theme.small; overflow: elide; }
+    button := TextButton { x: parent.width - self.width - 14px; width: self.preferred-width; text: root.folder == "" ? root.action : "Change"; primary: root.folder == ""; clicked => { root.choose(); } }
+}
+
+/// How music is kept, told once at the first start and whenever it is asked for.
+export component GuideOverlay inherits Rectangle {
+    private property <length> words: Math.round(Math.clamp(self.width * 0.4, 380px, 560px) / 1px) * 1px;
+    private property <bool> is-answered: Guide.step == 1 ? Preferences.folders.length > 0 : Guide.step == 2 ? Inbox.folder != "" || Inbox.suggested-folder != "" : true;
+
+    background: Theme.background;
+    TouchArea { }
+    VerticalLayout {
+        x: 32px;
+        y: Math.max(20px, (parent.height - 72px - self.height) / 2);
+        width: root.words - 64px;
+        height: self.preferred-height;
+        spacing: 14px;
+        Text { text: ["Your library comes first", "One folder for all your music", "New songs wait in the inbox", "You have the last word"][Guide.step]; color: Theme.text; font-family: Theme.display; font-size: root.height < 480px ? 36px : 48px; font-weight: 800; wrap: word-wrap; }
+        Text {
+            text: [
+                "Everything Adrenaline remembers is kept in a folder of its own, apart from your songs. If you already have a library, maybe on a shared drive, choose its folder and all of it is back. Otherwise a new one starts here.",
+                "Songs live side by side in one flat folder, without folders for artists or albums. Start with an empty one and bring your music in through the inbox. That way every song is checked before it joins.",
+                "Give new music a folder of its own. Each song there is checked, cleaned up and renamed, and joins your library when you press Add.",
+                "Checkup looks through your library for whatever breaks these rules. It only suggests: nothing changes until you agree, and you can undo it" + (Preferences.undo-days == 0 ? " whenever you like." : " for up to " + Preferences.undo-days + (Preferences.undo-days == 1 ? " day." : " days.")),
+            ][Guide.step];
+            color: Theme.muted;
+            font-size: 16px;
+            wrap: word-wrap;
+        }
+        if Guide.step == 0: FolderChoice { folder: Preferences.library-folder; note: Preferences.library-note; choose => { Preferences.share-library(); } }
+        if Guide.step == 0: Text { text: "Use the same folder on every computer and system to share one library."; color: Theme.faint; font-size: Theme.small; wrap: word-wrap; }
+        if Guide.step == 1: FolderChoice { hint: "Where should your music live?"; action: "Choose folder"; folder: Preferences.folders.length == 0 ? "" : Preferences.folders[0].path; note: Preferences.folders.length == 0 ? "" : Preferences.folders[0].note; choose => { Preferences.add-folder(); } }
+        if Guide.step == 1: Text { text: "A folder that already has music works too. Its songs join as they are, and Checkup shows what is wrong with them."; color: Theme.faint; font-size: Theme.small; wrap: word-wrap; }
+        if Guide.step == 2: FolderChoice { hint: "Where do new songs arrive?"; action: "Choose folder"; folder: Inbox.folder == "" ? Inbox.suggested-folder : Inbox.folder; note: Inbox.folder == "" ? Inbox.suggestion-note : ""; choose => { Inbox.choose-folder(); } }
+        if Guide.step == 2: Text { text: "It can be inside your music folder, and your downloads folder works well too."; color: Theme.faint; font-size: Theme.small; wrap: word-wrap; }
+        if Guide.step == 3: Rectangle {
+            height: 60px;
+            background: Theme.pane;
+            border-radius: Theme.control-radius;
+            Text { x: 16px; y: 11px; width: parent.width - 80px; text: "Start with the computer"; color: Theme.text; overflow: elide; }
+            Text { x: 16px; y: 31px; width: parent.width - 80px; text: "Waits in the tray, ready to play."; color: Theme.faint; font-size: Theme.small; overflow: elide; }
+            Toggle { x: parent.width - self.width - 14px; label: "Start with the computer"; on: Preferences.starts-with-computer; toggled => { Preferences.toggle-starts-with-computer(); } }
+        }
+    }
+    Rectangle {
+        x: root.words;
+        y: 0;
+        width: parent.width - self.x;
+        height: parent.height - 64px;
+        if Guide.step == 0: LibraryPicture { }
+        if Guide.step == 1: FolderPicture { }
+        if Guide.step == 2: InboxPicture { }
+        if Guide.step == 3: RulesPicture { }
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: 64px;
+        Rectangle { y: 0; height: 1px; background: Theme.line; }
+        HorizontalLayout {
+            x: 32px;
+            width: self.preferred-width;
+            spacing: 6px;
+            for step in Guide.last + 1: Rectangle { width: 28px; Rectangle { height: 4px; border-radius: 2px; background: step <= Guide.step ? Theme.record : Theme.raised; } }
+        }
+        HorizontalLayout {
+            x: parent.width - self.width - 32px;
+            width: self.preferred-width;
+            cross-axis-alignment: center;
+            spacing: 6px;
+            if Guide.step > 0: TextButton { text: "Back"; quiet: true; clicked => { Guide.back(); } }
+            TextButton { text: Guide.step == Guide.last ? "Start listening" : root.is-answered ? "Next" : "Later"; primary: root.is-answered; clicked => { Guide.next(); } }
+        }
+    }
+}

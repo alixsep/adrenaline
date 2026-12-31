@@ -1,0 +1,91 @@
+.inbox {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.doubtful,
+.ready {
+  height: 34px;
+  padding: 0 var(--inset);
+  color: var(--record);
+  font-weight: 700;
+  line-height: 34px;
+}
+
+.ready {
+  color: var(--faint);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 170px;
+  align-items: center;
+  column-gap: var(--inset);
+  height: 52px;
+  padding-right: var(--inset);
+  line-height: 20px;
+}
+
+.row p,
+.row small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--small);
+}
+
+.row .saved {
+  grid-column: 3 / -1;
+  color: var(--faint);
+}
+
+.answers {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+@media (hover: hover) {
+  .row:hover {
+    background: var(--hover);
+  }
+}
+
+@container window (width < 720px) {
+  .row {
+    grid-template-columns: 52px minmax(0, 1fr);
+    align-items: start;
+    height: auto;
+    padding-bottom: var(--inset);
+  }
+
+  .row img {
+    grid-row: 1 / 4;
+  }
+
+  .row p,
+  .row .saved,
+  .answers {
+    grid-column: 2;
+  }
+
+  .row p,
+  .row small {
+    white-space: normal;
+  }
+
+  .row > :nth-child(2) small {
+    display: none;
+  }
+
+  .answers {
+    justify-content: flex-start;
+    margin-top: 8px;
+  }
+}

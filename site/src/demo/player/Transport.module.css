@@ -1,0 +1,14 @@
+.play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--play-width, 64px);
+  height: var(--play-height, 44px);
+  border-radius: var(--control-radius);
+  background: var(--ink);
+  color: var(--record);
+}
+
+.play:active {
+  opacity: 0.75;
+}

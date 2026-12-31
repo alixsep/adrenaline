@@ -1,0 +1,115 @@
+export enum SettingsSection { library, playback, equalizer, appearance, rules, detection, shortcuts, about }
+
+export struct FolderRow { path: string, note: string, is-missing: bool }
+
+export struct Toggleable { name: string, on: bool }
+
+export global ListeningHistory {
+    in property <string> user;
+    in property <bool> connecting;
+    in-out property <string> token;
+    callback connect(string);
+    callback disconnect;
+    callback open-token-page;
+}
+
+export struct WordRow { text: string, example: string, handling: int, is-own: bool }
+
+export global DetectionWords {
+    in property <[string]> groups;
+    in-out property <int> group;
+    in property <string> explanation;
+    in property <string> hint;
+    in property <[string]> handlings;
+    in property <[WordRow]> words;
+    in property <bool> is-changed;
+    in-out property <string> new-word;
+    in-out property <string> trial: "Nova x Rey - Song (with Kai)";
+    in property <string> outcome;
+    callback open-group(int);
+    callback handle(int, int);
+    callback forget(int);
+    callback forget-changes;
+    callback add;
+    callback try-out(string);
+    public function open(index: int) {
+        group = index;
+        new-word = "";
+        open-group(index);
+    }
+}
+
+export global Preferences {
+    callback save-copy;
+    callback restore-copy;
+    in-out property <SettingsSection> section;
+
+    in property <[FolderRow]> folders;
+    in property <string> library-summary;
+    in property <string> library-folder;
+    in property <string> library-note;
+    in property <bool> has-dopamine;
+    in property <string> shared-library;
+    callback share-library;
+    callback stop-sharing-library;
+    callback add-folder;
+    callback find-folder(int);
+    /// The first folder this system has never seen, or -1.
+    in property <int> lost-folder: -1;
+    in-out property <bool> looks-later;
+    callback remove-folder(int);
+    callback rescan;
+    callback import-dopamine;
+
+    in property <string> output;
+    in property <float> crossfade;
+    in property <int> levelling;
+    in property <float> loudness;
+    in property <string> loudness-shift;
+    in property <bool> prevent-clipping;
+    in property <bool> online-lyrics;
+    callback toggle-online-lyrics;
+    in property <int> play-measure;
+    in property <float> play-amount;
+    in property <string> play-needed;
+    callback set-play-measure(int);
+    callback set-play-amount(float);
+    in property <bool> starts-with-computer;
+    callback toggle-starts-with-computer;
+    in property <bool> resume;
+    in property <bool> keeps-playing;
+    callback set-keeps-playing(bool);
+    callback choose-output(length, length);
+    callback set-crossfade(float);
+    callback set-levelling(int);
+    callback set-loudness(float);
+    callback toggle-clipping;
+    callback toggle-resume;
+
+    in property <[color]> swatches;
+    in property <int> colour;
+    in property <bool> living-texture;
+    callback toggle-texture;
+    in property <int> row-size;
+    in property <[Toggleable]> columns;
+    callback set-colour(int);
+    callback set-row-size(int);
+    callback toggle-column(int);
+
+    in property <[string]> bitrates;
+    in property <int> bitrate;
+    in property <[Toggleable]> required;
+    in property <bool> guests-are-artists;
+    /// Without a limit at 0, like the gigabytes.
+    in property <int> undo-days;
+    in property <int> undo-gigabytes;
+    callback set-bitrate(int);
+    callback toggle-required(int);
+    callback toggle-guests;
+    callback keep-undo-days(int);
+    callback keep-undo-gigabytes(int);
+
+    in property <string> version;
+    callback open-source;
+    callback support;
+}

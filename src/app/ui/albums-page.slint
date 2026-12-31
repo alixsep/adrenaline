@@ -1,0 +1,240 @@
+import { ListView } from "scrolling.slint";
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Cover, Icon, IconButton, Link, SolidButton, WayBack } from "widgets.slint";
+import { Drag, DragSource, GroupCard, Groups, Places } from "state.slint";
+
+component Tile inherits Rectangle {
+    in property <GroupCard> album;
+    in property <int> index;
+    private property <bool> opened: Groups.open == index;
+    private property <bool> hovered: touch.has-hover || play.has-hover;
+    private property <length> pressed-x;
+    private property <length> pressed-y;
+
+    background: opened ? Groups.colour : hovered ? Theme.raised : transparent;
+    accessible-role: button;
+    accessible-label: root.album.title;
+    accessible-action-default => { Groups.toggle(root.index); }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { if (!Drag.active) { Groups.toggle(root.index); } }
+        double-clicked => { Groups.play(root.index); }
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                Groups.menu(root.index, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                root.pressed-x = self.mouse-x;
+                root.pressed-y = self.mouse-y;
+            }
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) { Drag.finish(); }
+            if (event.kind == PointerEventKind.cancel) { Drag.active = false; }
+        }
+        moved => {
+            if (self.pressed) {
+                if (!Drag.active && (abs(self.mouse-x - root.pressed-x) > 8px || abs(self.mouse-y - root.pressed-y) > 8px)) { Drag.start(DragSource.album, root.index); }
+                Drag.x = self.absolute-position.x + self.mouse-x;
+                Drag.y = self.absolute-position.y + self.mouse-y;
+            }
+        }
+    }
+    Cover { x: 0; y: 0; width: parent.width; height: parent.width; source: root.album.cover; present: root.album.has-cover; }
+    play := Rectangle {
+        out property <bool> has-hover: play-touch.has-hover;
+        x: 0;
+        y: root.width - self.height;
+        width: 44px;
+        height: 44px;
+        visible: root.hovered && !Drag.active;
+        background: Theme.ink;
+        Icon { x: 13px; commands: Icons.play; size: 18px; tint: Theme.record; }
+        play-touch := TouchArea { mouse-cursor: pointer; clicked => { Groups.play(root.index); } }
+    }
+    Text { x: 7px; y: root.width + 4px; width: parent.width - 14px; text: root.album.title; color: root.opened ? Theme.ink : Groups.current == root.index ? Theme.record : Theme.text; font-size: 14px; font-weight: 700; overflow: elide; }
+    Text { x: 7px; y: root.width + 21px; width: parent.width - 14px; text: root.album.subtitle; color: root.opened ? Theme.ink.with-alpha(0.7) : Theme.faint; font-size: Theme.small; overflow: elide; }
+}
+
+component DetailLink inherits Link {
+    size: Theme.text-size;
+    tint: Theme.ink.with-alpha(0.7);
+}
+
+component Detail inherits Text {
+    color: Theme.ink.with-alpha(0.7);
+    vertical-alignment: center;
+}
+
+/// Who made the open album, when, and how long it is. The first two lead to more of the same.
+component AlbumDetails inherits Rectangle {
+    private property <length> artists-width: Math.min(artists.preferred-width, self.width - rest.preferred-width);
+
+    height: 20px;
+    Rectangle {
+        x: 0;
+        width: root.artists-width;
+        clip: true;
+        artists := HorizontalLayout {
+            x: 0;
+            width: self.preferred-width;
+            for artist[index] in Groups.artists: HorizontalLayout {
+                if artist.is-listed: DetailLink { text: artist.name; clicked => { Groups.show-artist(artist.name); } }
+                if !artist.is-listed: Detail { text: artist.name; }
+                if index < Groups.artists.length - 1: Detail { text: ", "; }
+            }
+        }
+        if artists.preferred-width > self.width: Rectangle {
+            x: parent.width - self.width;
+            width: 24px;
+            background: @linear-gradient(90deg, Groups.colour.with-alpha(0), Groups.colour);
+        }
+    }
+    rest := HorizontalLayout {
+        x: root.artists-width;
+        width: self.preferred-width;
+        if Groups.artists.length > 0: Detail { text: "  ·  "; }
+        if Groups.year != "": DetailLink { text: Groups.year; clicked => { Groups.show-year(Groups.year); } }
+        if Groups.year != "": Detail { text: "  ·  "; }
+        Detail { text: Groups.summary; }
+    }
+}
+
+component AlbumSheet inherits Rectangle {
+    in property <int> columns;
+    private property <int> lines: Math.ceil(Groups.album-length / root.columns);
+    private property <length> column-width: (self.width - 18px) / root.columns;
+
+    background: Groups.colour;
+    Text { x: Theme.inset; y: 8px; width: parent.width - 260px; height: 42px; text: Groups.title; color: Theme.ink; font-family: Theme.display; font-size: 36px; font-weight: 800; overflow: elide; vertical-alignment: center; }
+    HorizontalLayout {
+        x: parent.width - self.width - Theme.inset;
+        y: 12px;
+        cross-axis-alignment: center;
+        width: 210px;
+        alignment: end;
+        spacing: 6px;
+        height: 32px;
+        SolidButton { width: 84px; text: "Play"; tint: Groups.colour; clicked => { Groups.play-open(false); } }
+        IconButton { on-record: true; active: true; icon: Icons.shuffle; label: "Shuffle this album"; clicked => { Groups.play-open(true); } }
+        IconButton { on-record: true; active: true; icon: Icons.close; label: "Close"; clicked => { Groups.toggle(Groups.open); } }
+    }
+    AlbumDetails { x: Theme.inset; y: 48px; width: parent.width - 260px; }
+    for song[index] in Groups.album: Rectangle {
+        x: 4px + Math.floor(index / root.lines) * root.column-width;
+        y: 80px + Math.mod(index, root.lines) * 28px;
+        width: root.column-width;
+        height: 28px;
+        accessible-role: list-item;
+        accessible-label: song.title;
+        accessible-action-default => { Groups.play-album-song(index); }
+        background: song-touch.has-hover ? Theme.ink.with-alpha(0.12) : transparent;
+        Text { x: 0; width: 24px; height: 100%; text: song.number; color: Theme.ink; opacity: 0.55; font-size: Theme.small; horizontal-alignment: right; vertical-alignment: center; }
+        Text { x: 34px; width: parent.width - 92px; height: 100%; text: song.title; color: Theme.ink; font-weight: song.current ? 700 : 400; overflow: elide; vertical-alignment: center; }
+        Text { x: parent.width - 54px; width: 42px; height: 100%; text: song.current ? "▶" : song.duration; color: Theme.ink; opacity: 0.55; font-size: Theme.small; horizontal-alignment: right; vertical-alignment: center; }
+        song-touch := TouchArea {
+            mouse-cursor: pointer;
+            double-clicked => { Groups.play-album-song(index); }
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                    Groups.album-song-menu(index, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
+            }
+        }
+    }
+}
+
+export component AlbumsPage inherits Rectangle {
+    private property <length> room: self.width;
+    private property <int> columns: Math.max(1, Math.ceil(room / Theme.tile));
+    private property <length> tile: Math.floor(room / columns / 1phx) * 1phx;
+    private property <length> cover-size;
+    private property <bool> resizing;
+    private property <int> sheet-columns: Math.max(1, Math.floor(room / 300px));
+    private property <length> row-height: tile + 44px;
+    private property <length> sheet-height: 92px + Math.ceil(Groups.album-length / sheet-columns) * 28px;
+    private property <int> rows: Math.ceil(Groups.count / columns);
+    private property <int> current-row: Math.floor(Groups.current / columns);
+    private property <length> current-y: rows == 0 ? 0px : current-row * list.content-height / rows + list.content-y;
+    private property <string> place: Groups.place;
+    private property <string> opened;
+    private property <int> reveals: Groups.reveals;
+
+    init => {
+        root.fit-covers();
+        root.come-back();
+    }
+    changed place => { root.come-back(); }
+    changed columns => {
+        if (Groups.open >= 0) { root.reveal(Groups.open, ScrollBehavior.instant); }
+        else { root.come-back(); }
+    }
+    changed reveals => { root.reveal(Groups.reveal-row, ScrollBehavior.smooth); }
+
+    /// Covers fit a new width at once, but a dragged edge passes many, so the ones that follow have to wait.
+    changed tile => {
+        if (!root.resizing) {
+            root.resizing = true;
+            root.fit-covers();
+        }
+    }
+    Timer {
+        interval: 200ms;
+        running: root.resizing;
+        triggered => {
+            root.resizing = false;
+            if (root.cover-size != root.tile) { root.fit-covers(); }
+        }
+    }
+    function fit-covers() {
+        root.cover-size = root.tile;
+        Groups.tile-resized(root.tile / 1px);
+    }
+
+    /// Places are counted in albums here, since the window's width decides how many share a row.
+    function come-back() {
+        let album = Places.left(root.place);
+        let row = album == Math.floor(album) ? Math.floor(album / root.columns) : album / root.columns;
+        let first-row-is-open = Groups.open >= 0 && Groups.open < root.columns;
+        root.opened = root.place;
+        Places.leave(root.place, album);
+        list.content-y = -row * (root.row-height + (first-row-is-open ? root.sheet-height : 0px));
+    }
+    function leave() {
+        if (root.place == root.opened && list.content-height > 0px) { Places.leave(root.place, -list.content-y / list.content-height * root.rows * root.columns); }
+    }
+    function reveal(album: int, behavior: ScrollBehavior) { list.ensure-row-visible(Math.floor(album / root.columns), behavior); }
+
+    list := ListView {
+        changed content-y => { root.leave(); }
+        changed content-height => { root.leave(); }
+        x: 0;
+        width: 100%;
+        height: 100%;
+        for row in root.rows: VerticalLayout {
+            Rectangle {
+                height: root.row-height;
+                for column in Math.min(root.columns, Groups.count - row * root.columns): Tile {
+                    x: column * root.tile;
+                    y: 0;
+                    width: root.tile;
+                    height: parent.height;
+                    index: row * root.columns + column;
+                    album: Groups.cards[row * root.columns + column];
+                }
+            }
+            if Groups.open >= 0 && Math.floor(Groups.open / root.columns) == row: AlbumSheet {
+                columns: root.sheet-columns;
+                height: root.sheet-height;
+            }
+        }
+    }
+    WayBack {
+        text: "Current album";
+        wanted: Groups.current >= 0 && !Drag.active;
+        row-y: root.current-y;
+        row-height: root.row-height;
+        clicked => { root.reveal(Groups.current, ScrollBehavior.smooth); }
+    }
+    if Groups.count == 0: Text { text: "No albums match"; color: Theme.faint; }
+}

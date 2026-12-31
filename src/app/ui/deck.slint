@@ -1,0 +1,376 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { ArtistLinks, HintArea, Icon, IconButton, Lettering, Link, Marquee, Slider, Surface, Tooltip } from "widgets.slint";
+import { Following } from "spines.slint";
+import { Deck, Effects, LyricsText, PlayOrder, Shell } from "state.slint";
+
+component SeekArea inherits TouchArea {
+    out property <float> at: Math.clamp(self.mouse-x / self.width, 0, 1);
+    out property <float> played: self.pressed ? at : Deck.progress;
+    out property <bool> is-aimed: (self.has-hover || self.pressed) && Deck.has-song;
+    out property <string> time: Deck.time-at(at, Deck.total);
+    private property <float> pressed-at;
+    enabled: Deck.has-song;
+    mouse-cursor: pointer;
+    pointer-event(event) => {
+        if (event.button != PointerEventButton.left) { return; }
+        if (event.kind == PointerEventKind.down) { root.pressed-at = root.at; Deck.seek(root.at); }
+        else if (event.kind == PointerEventKind.up && root.at != root.pressed-at) { Deck.seek(root.at); }
+    }
+}
+
+/// The song as a line along the bottom edge, which grows thick enough to seek in while the pointer is near.
+export component SeekLine inherits Rectangle {
+    private property <bool> is-thick: touch.is-aimed || (Shell.bottom-edge-hovered && Deck.has-song);
+    height: 14px;
+    accessible-role: slider;
+    accessible-label: "Position";
+    accessible-value: Deck.progress;
+
+    Rectangle {
+        y: parent.height - self.height;
+        height: root.is-thick ? 10px : 3px;
+        background: Theme.ink.with-alpha(0.22);
+        animate height { duration: 100ms; easing: ease-out; }
+        if touch.is-aimed: Rectangle { x: 0; width: parent.width * touch.at; background: Theme.ink.with-alpha(0.3); }
+        Rectangle { x: 0; width: parent.width * touch.played; background: Theme.ink; }
+        if touch.is-aimed: Rectangle { x: parent.width * touch.at; width: 2px; background: touch.at < touch.played ? Theme.record : Theme.ink; }
+    }
+    if touch.is-aimed: Tooltip { x: Math.clamp(parent.width * touch.at - self.width / 2, 0px, parent.width - self.width); y: -self.height; text: touch.time; }
+    touch := SeekArea { }
+}
+
+export component Seeker inherits Rectangle {
+    private property <int> columns: Math.round(self.width / 1phx);
+    private property <int> rows: Math.round(self.height / 1phx);
+    private property <length> played: Math.round(self.width * touch.played / 1phx) * 1phx;
+
+    accessible-role: slider;
+    accessible-label: "Position";
+    accessible-value: Deck.progress;
+
+    if Deck.has-waveform: Rectangle {
+        x: 0;
+        width: root.played;
+        clip: true;
+        Image { x: 0; width: root.width; height: 100%; source: Deck.drawn-waveform(root.columns, root.rows, false, Deck.waveform-version); image-fit: fill; }
+    }
+    if Deck.has-waveform: Rectangle {
+        x: root.played;
+        width: parent.width - self.x;
+        clip: true;
+        Image { x: -parent.x; width: root.width; height: 100%; source: Deck.drawn-waveform(root.columns, root.rows, true, Deck.waveform-version); image-fit: fill; }
+    }
+    if !Deck.has-waveform: Rectangle {
+        y: parent.height - 14px;
+        height: 6px;
+        background: Theme.ink.with-alpha(0.2);
+        Rectangle { x: 0; width: parent.width * touch.played; background: Theme.ink; }
+    }
+    if touch.is-aimed: Rectangle { x: parent.width * touch.at; width: 2px; background: Theme.ink; }
+    if touch.is-aimed: Tooltip { x: parent.width * touch.at + (parent.width * (1 - touch.at) < self.width + 8px ? -self.width - 4px : 6px); y: 2px; text: touch.time; }
+    touch := SeekArea { }
+}
+
+export component DeckButton inherits IconButton {
+    on-record: true;
+}
+
+/// Opens the effects, and stands out with their name while the song does not sound like itself.
+component EffectsButton inherits Rectangle {
+    in property <bool> has-room;
+    function open() { Effects.show(self.absolute-position.x, self.absolute-position.y + self.height + 10px); }
+
+    width: line.preferred-width;
+    height: Theme.control;
+    border-radius: Theme.control-radius;
+    background: Effects.heard ? Theme.ink : touch.has-hover ? Theme.ink.with-alpha(0.12) : transparent;
+    opacity: touch.pressed ? 0.6 : 1;
+    accessible-role: button;
+    accessible-label: "Speed, pitch and reverb";
+    accessible-value: Effects.heard ? Effects.summary : "";
+    accessible-action-default => { root.open(); }
+    line := HorizontalLayout {
+        padding-left: 7px;
+        padding-right: words.visible ? 10px : 7px;
+        spacing: words.visible ? 6px : 0px;
+        cross-axis-alignment: center;
+        Icon { commands: Icons.effects; tint: Effects.heard ? Theme.record : touch.has-hover ? Theme.ink : Theme.ink.with-alpha(0.55); }
+        words := Text {
+            visible: Effects.heard && root.has-room;
+            width: self.visible ? self.preferred-width : 0px;
+            text: Effects.summary;
+            color: Theme.record;
+            font-size: 14px;
+            font-weight: 700;
+        }
+    }
+    touch := HintArea { hint: root.accessible-label; clicked => { root.open(); } }
+}
+
+/// One button for shuffle and repeat, since only one of them is wanted at a time.
+component OrderButton inherits DeckButton {
+    active: Deck.order != PlayOrder.as-listed;
+    icon: Deck.order == PlayOrder.repeat-one ? Icons.repeat-one : Deck.order == PlayOrder.repeat-all ? Icons.repeat : Icons.shuffle;
+    label: Deck.order == PlayOrder.shuffled ? "Shuffle" : Deck.order == PlayOrder.repeat-all ? "Repeat everything" : Deck.order == PlayOrder.repeat-one ? "Repeat this song" : "In order";
+    clicked => { Deck.change-order(); }
+}
+
+export component PlayButton inherits Rectangle {
+    width: 64px;
+    height: 44px;
+    background: Theme.ink;
+    border-radius: Theme.control-radius;
+    opacity: touch.pressed ? 0.75 : 1;
+    accessible-role: button;
+    accessible-label: Deck.playing ? "Pause" : "Play";
+    accessible-action-default => { Deck.toggle(); }
+    Icon {
+        x: (parent.width - self.width) / 2 - (Deck.playing ? 0px : 1px);
+        commands: Deck.playing ? Icons.pause : Icons.play;
+        size: 22px;
+        tint: Theme.record;
+    }
+    touch := HintArea { hint: root.accessible-label; keys: "Space"; clicked => { Deck.toggle(); } }
+}
+
+component Clock inherits Rectangle {
+    width: 136px;
+    visible: Deck.has-song;
+    elapsed := Text { x: 0; height: 100%; text: Deck.elapsed; color: Theme.ink; font-family: Theme.display; font-size: 38px; font-weight: 800; vertical-alignment: center; }
+    Text { x: elapsed.preferred-width + 6px; y: 7px; height: 100%; text: "/ " + Deck.total; color: Theme.ink; opacity: 0.6; font-size: 16px; vertical-alignment: center; }
+}
+
+component Volume inherits HorizontalLayout {
+    private property <float> before-muting: 0.8;
+    function change(volume: float) {
+        Deck.volume = volume;
+        Deck.volume-changed(volume);
+    }
+    cross-axis-alignment: center;
+    DeckButton {
+        active: true;
+        icon: Deck.volume == 0 ? Icons.muted : Icons.volume;
+        label: Deck.volume == 0 ? "Unmute" : "Mute";
+        clicked => {
+            if (Deck.volume == 0) { root.change(root.before-muting); } else { root.before-muting = Deck.volume; root.change(0); }
+        }
+    }
+    Slider { width: 3 * Theme.control - 10px; label: "Volume"; hint: Math.round(Deck.volume * 100) + "%"; tint: Theme.ink; track: Theme.ink.with-alpha(0.22); value: Deck.volume; moved(value) => { root.change(value); } }
+}
+
+/// The part of a texture `whole-height` high that shows through here.
+export component Texture inherits Rectangle {
+    in property <length> whole-height: self.height;
+    private property <length> cell: 3px;
+    private property <int> left: Math.floor(self.x / cell);
+    private property <int> top: Math.floor(self.y / cell);
+    private property <image> picture: Deck.drawn-texture(left, top, Math.ceil((self.x + self.width) / cell) - left, Math.ceil((self.y + self.height) / cell) - top, Math.ceil(whole-height / cell), Deck.texture-frame);
+    clip: true;
+    Image { x: root.left * root.cell - root.x; y: root.top * root.cell - root.y; width: root.picture.width * root.cell; height: root.picture.height * root.cell; source: root.picture; image-fit: fill; image-rendering: pixelated; }
+}
+
+export component Handle inherits TouchArea {
+    callback menu-asked(length, length);
+    x: 0;
+    y: 0;
+    pointer-event(event) => { if (Deck.has-song && event.button == PointerEventButton.right && event.kind == PointerEventKind.down) { root.menu-asked(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } }
+    moved => { if (self.pressed && (abs(self.mouse-x - self.pressed-x) > 4px || abs(self.mouse-y - self.pressed-y) > 4px)) { Shell.drag(); } }
+}
+
+export component SongTitle inherits Rectangle {
+    in property <length> size;
+    in property <bool> wraps;
+    in property <bool> leads-to-song;
+    out property <length> needed: words.preferred-height;
+    out property <length> one-line: ruler.preferred-width;
+    height: self.size * 1.2;
+    clip: true;
+    if !root.wraps: Marquee { width: 100%; height: 100%; text: Deck.title; family: Theme.display; size: root.size; weight: 800; }
+    words := Text {
+        visible: root.wraps;
+        width: 100%;
+        height: 100%;
+        text: Deck.title;
+        color: Theme.ink;
+        font-family: Theme.display;
+        font-size: root.size;
+        font-weight: 800;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+    if root.leads-to-song && Deck.has-song: TouchArea {
+        x: 0;
+        width: Math.min(root.width, root.wraps ? words.preferred-width : root.one-line * (root.size / 46px));
+        mouse-cursor: pointer;
+        accessible-role: button;
+        accessible-label: "Show in the song list";
+        accessible-action-default => { self.clicked(); }
+        clicked => { Deck.show-song(); }
+        if self.has-hover && !root.wraps: Rectangle { y: parent.height - 2px; height: 2px; background: Theme.ink; }
+    }
+    ruler := Text { visible: false; text: Deck.title; font-family: Theme.display; font-size: 46px; font-weight: 800; }
+    if !Deck.has-song: Lettering { x: 0; height: Math.min(root.size * 0.75, root.width / 12.68); }
+}
+
+component Artwork inherits Rectangle {
+    in property <bool> sharp: true;
+    background: Deck.has-cover ? Theme.ink : transparent;
+    clip: true;
+    if Deck.has-cover: Image { width: 100%; height: 100%; source: root.sharp && Deck.has-large-cover ? Deck.large-cover : Deck.cover; image-fit: cover; }
+    if !Deck.has-cover: Icon { size: Math.min(root.width, root.height) * 0.76; commands: Icons.logo; tint: Theme.ink; }
+}
+
+export component LargeArtwork inherits Artwork {
+    private property <int> pixels: Math.max(self.width, self.height) / 1px;
+    changed pixels => { if (Shell.mini) { Deck.large-cover-resized(self.pixels); } }
+    init => { Deck.large-cover-resized(self.pixels); }
+}
+
+component PlayingCover inherits Artwork {
+    in property <bool> grown;
+    in property <length> full-size;
+    private property <length> badge: 56px;
+    private property <int> wanted: grown || touch.has-hover ? full-size / 1px : 0;
+    changed wanted => { if (!Shell.mini) { Deck.large-cover-resized(self.wanted); } }
+    init => { Deck.large-cover-resized(self.wanted); }
+    x: 0;
+    y: 0;
+    sharp: root.grown;
+    accessible-role: button;
+    accessible-label: Shell.deck-open ? "Close large view" : "Large view";
+    accessible-action-default => { Shell.deck-open = !Shell.deck-open; }
+    touch := HintArea {
+        hint: root.accessible-label;
+        foot: (Theme.deck + root.badge) / 2;
+        enabled: Deck.has-song || Shell.deck-open;
+        mouse-cursor: self.enabled ? pointer : default;
+        clicked => { Shell.deck-open = !Shell.deck-open; }
+        pointer-event(event) => { if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) { Deck.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } }
+    }
+    if touch.has-hover && touch.enabled: Rectangle {
+        x: 0;
+        y: 0;
+        width: Theme.deck;
+        height: Theme.deck;
+        background: root.grown ? transparent : #000000a0;
+        Rectangle { width: root.badge; height: root.badge; border-radius: Theme.control-radius; background: root.grown ? #000000a0 : transparent; }
+        Icon { commands: Shell.deck-open ? Icons.shrink : Icons.expand; size: 34px; tint: Theme.text; }
+    }
+}
+
+component Heading inherits Text {
+    in property <bool> selected;
+    callback clicked;
+    height: Theme.heading;
+    color: Theme.ink;
+    opacity: root.selected ? 1 : touch.has-hover ? 0.75 : 0.45;
+    font-family: Theme.display;
+    font-size: 25px;
+    font-weight: 800;
+    vertical-alignment: center;
+    accessible-role: tab;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+/// The slab above the library, or the large view when `grown`.
+export component DeckBar inherits Surface {
+    in property <length> window-height;
+    in property <bool> grown;
+    private property <length> top: 82px;
+    private property <length> full-cover: Math.round(Math.min(self.width * 0.46, window-height - Theme.deck, self.width - controls.width - 24px) / 1px) * 1px;
+    private property <length> cover: grown ? full-cover : Theme.deck;
+    private property <length> text-start: cover + 16px;
+    private property <length> text-width: grown ? full-text-width : self.width - controls.width - Theme.deck - 48px;
+    private property <length> full-text-width: self.width - full-cover - 32px;
+    private property <length> full-letter: Math.clamp(45px * (full-text-width / Math.max(1px, title.one-line)), Math.clamp(full-text-width * 0.08, 44px, 60px), Math.clamp(full-text-width * 0.1, 44px, 84px));
+    private property <bool> full-wraps: title.one-line * (full-letter / 45px) > full-text-width + 1px;
+    private property <length> letter: Math.round((grown ? full-letter : 46px) / 1px) * 1px;
+    private property <bool> shows-words;
+    private property <length> full-title-height: Math.min(title.needed, full-cover < 420px ? letter * 1.3 : letter * 2.4);
+    private property <length> title-height: grown ? full-title-height : 50px;
+    private property <length> full-links-y: top + 14px + full-title-height;
+    private property <length> full-list-y: full-links-y + 36px;
+    private property <length> links-y: grown ? full-links-y : 54px;
+
+    height: root.grown ? window-height : Theme.deck;
+    background: Theme.record;
+
+    if !root.grown: Texture { x: 0; y: 0; width: 100%; height: Theme.deck; }
+    if root.grown: Texture { whole-height: root.window-height; x: root.cover; y: 0; width: parent.width - self.x; height: root.shows-words ? root.cover : Math.min(root.cover, root.full-list-y + Theme.heading); }
+    if root.grown: Texture { whole-height: root.window-height; x: 0; y: root.cover; width: parent.width; height: parent.height - self.y; }
+    Handle { height: root.grown ? parent.height : root.top; menu-asked(x, y) => { Deck.menu(x, y); } double-clicked => { Shell.toggle-maximize(); } }
+
+    title := SongTitle { x: root.text-start; y: root.grown ? root.top + 6px : 6px; width: root.text-width; height: root.title-height; size: root.letter; wraps: root.grown && root.full-wraps; leads-to-song: true; }
+    HorizontalLayout {
+        x: root.text-start;
+        y: root.links-y;
+        width: root.text-width;
+        height: 20px;
+        alignment: start;
+        if !Deck.has-song: Text { text: "Pick a song, or press play to start at the top"; color: Theme.ink; font-size: 16px; overflow: elide; vertical-alignment: center; }
+        if Deck.has-song: ArtistLinks { max-width: root.text-width * 0.6; weight: 700; chosen(row, adds) => { Deck.show-artist(row, adds); } }
+        if Deck.has-song && Deck.album != "": Rectangle { width: 14px; }
+        if Deck.has-song && Deck.album != "": Link { max-width: root.text-width * 0.4 - 14px; opacity: 0.7; text: Deck.album; clicked => { Deck.show-album(); } }
+    }
+
+    Seeker {
+        x: root.grown ? 0px : Theme.deck;
+        y: root.grown ? root.full-cover : root.top;
+        width: parent.width - self.x;
+        height: parent.height - self.y;
+    }
+    controls := HorizontalLayout {
+        x: parent.width - self.width - 4px;
+        y: 0;
+        width: self.preferred-width;
+        height: root.top;
+        cross-axis-alignment: center;
+        spacing: 4px;
+        EffectsButton { has-room: root.width > 1000px; }
+        DeckButton { active: true; glyph: 22px; icon: Icons.previous; label: "Previous"; keys: "Ctrl Left"; clicked => { Deck.previous(); } }
+        PlayButton { }
+        DeckButton { active: true; glyph: 22px; icon: Icons.next; label: "Next"; keys: "Ctrl Right"; clicked => { Deck.next(); } }
+        OrderButton { }
+        if root.width > 1000px: Rectangle { width: 16px; }
+        if root.width > 1000px: Clock { height: 44px; }
+        Rectangle { width: 12px; }
+        VerticalLayout {
+            padding: 4px;
+            padding-left: 0px;
+            padding-right: 0px;
+            alignment: space-between;
+            height: root.top;
+            HorizontalLayout {
+                DeckButton { active: true; glyph: 16px; icon: Icons.mini; label: "Mini player"; keys: "Ctrl M"; clicked => { Shell.toggle-mini(); } }
+                DeckButton { active: true; glyph: 14px; icon: Icons.minimize; label: "Minimize"; clicked => { Shell.minimize(); } }
+                DeckButton { active: true; glyph: 14px; icon: Icons.maximize; label: Shell.maximized ? "Restore" : "Maximize"; clicked => { Shell.toggle-maximize(); } }
+                DeckButton { active: true; glyph: 14px; icon: Icons.close; label: "Close"; clicked => { Shell.close(); } }
+            }
+            Volume { }
+        }
+    }
+
+    PlayingCover { width: root.cover; height: root.cover; full-size: root.full-cover; grown: root.grown; }
+
+    if root.grown: Rectangle {
+        x: root.cover;
+        y: root.full-list-y;
+        width: parent.width - self.x;
+        height: Math.max(0px, root.cover - self.y);
+        clip: true;
+        next := Heading { x: 16px; y: 0; text: list.suggests ? "More to play" : "Up next"; selected: !list.shows-words; clicked => { Shell.prefers-words = false; } }
+        words := Heading { x: next.x + next.width + 18px; y: 0; visible: list.has-words; text: "Lyrics"; selected: list.shows-words; clicked => { Shell.prefers-words = true; } }
+        list := Following {
+            x: 0;
+            y: Theme.heading;
+            width: 100%;
+            height: parent.height - self.y;
+            margin: 16px;
+            init => { LyricsText.opened(); root.shows-words = self.shows-words; }
+            changed shows-words => { root.shows-words = self.shows-words; }
+        }
+    }
+}

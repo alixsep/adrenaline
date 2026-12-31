@@ -1,0 +1,20 @@
+.window {
+  container: window / inline-size;
+  position: relative;
+}
+
+.window:focus {
+  outline: none;
+}
+
+.window:fullscreen {
+  overflow: auto;
+  background: var(--pane);
+}
+
+.rest {
+  padding: 12vh var(--inset);
+  color: var(--record);
+  font: 800 clamp(34px, 5vw, 72px) / 1 var(--display);
+  text-align: center;
+}

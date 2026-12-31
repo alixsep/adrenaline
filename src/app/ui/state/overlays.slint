@@ -1,0 +1,202 @@
+import { Inbox } from "care.slint";
+
+export enum DragSource { songs, album, queue }
+
+export struct MenuEntry { label: string, icon: string, hint: string, separated: bool, leads-on: bool, chosen: bool, destructive: bool }
+
+export global Drag {
+    in-out property <bool> active;
+    in-out property <DragSource> source;
+    in-out property <string> label;
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <bool> new-playlist;
+    in-out property <int> playlist: -1;
+    in-out property <int> song: -1;
+    in-out property <int> queue: -1;
+    callback begin(DragSource, int) -> string;
+    callback drop;
+    public function start(from: DragSource, at: int) {
+        source = from;
+        new-playlist = false;
+        playlist = -1;
+        song = -1;
+        queue = -1;
+        label = begin(from, at);
+        active = true;
+    }
+    public function finish() {
+        if (active) {
+            drop();
+            active = false;
+        }
+    }
+    public pure function covers(left: length, top: length, width: length, height: length) -> bool {
+        return active && x >= left && x < left + width && y >= top && y < top + height;
+    }
+}
+
+export global Hint {
+    in-out property <string> text;
+    out property <string> keys;
+    out property <length> x;
+    out property <length> y;
+    out property <length> width;
+    out property <length> height;
+    out property <length> foot;
+    out property <bool> dismissed;
+    public function offer(name: string, shortcut: string, left: length, top: length, wide: length, high: length, hangs-at: length) {
+        text = name;
+        keys = shortcut;
+        x = left;
+        y = top;
+        width = wide;
+        height = high;
+        foot = hangs-at;
+        dismissed = false;
+    }
+    public function dismiss() { dismissed = true; }
+    public pure function covers(at-x: length, at-y: length) -> bool {
+        return text != "" && !dismissed && at-x >= x && at-x < x + width && at-y >= y && at-y < y + height;
+    }
+}
+
+export global Guide {
+    in-out property <bool> open;
+    in-out property <int> step;
+    out property <int> last: 3;
+    public function start() {
+        step = 0;
+        open = true;
+    }
+    public function next() {
+        if (step == 2 && Inbox.folder == "" && Inbox.suggested-folder != "") { Inbox.use-suggested-folder(); }
+        if (step == last) { open = false; } else { step += 1; }
+    }
+    public function back() { step = Math.max(0, step - 1); }
+}
+
+export global Share {
+    in-out property <bool> open;
+    in property <string> title;
+    in property <string> note;
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <color> colour;
+    in property <bool> can-convert;
+    in property <int> format;
+    in property <int> quality;
+    in property <bool> has-quality;
+    in property <bool> keeps-details;
+    in property <string> size;
+    in property <bool> busy;
+    in property <int> done;
+    in property <int> total;
+    callback choose-format(int);
+    callback choose-quality(int);
+    callback toggle-details;
+    callback copy;
+    callback save;
+    callback cancel;
+}
+
+export global Updates {
+    /// Stays open until it can be seen.
+    in-out property <bool> open;
+    /// It comes unasked, so an Enter that was meant for something else must not answer it.
+    in-out property <bool> takes-keys;
+    in property <string> version;
+    in property <bool> can-install;
+    in property <bool> needs-password;
+    in property <bool> installing;
+    in property <string> problem;
+    in property <string> status;
+    in property <bool> looks-by-itself;
+    callback look;
+    callback toggle;
+    callback install;
+    callback open-page;
+}
+
+/// Asked before anything that takes something away.
+export global Question {
+    in-out property <bool> open;
+    in property <string> title;
+    in property <string> message;
+    in property <string> answer;
+    callback agreed;
+    public function agree() {
+        open = false;
+        agreed();
+    }
+}
+
+export global Menu {
+    in-out property <bool> open;
+    in property <[MenuEntry]> entries;
+    in property <[MenuEntry]> branch;
+    in property <length> x;
+    in property <length> y;
+    in property <string> title;
+    in property <string> note;
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <color> colour;
+    in property <length> head;
+    in property <bool> has-rating;
+    in-out property <int> rating;
+    callback rate(int);
+    in-out property <int> current: -1;
+    in-out property <int> branch-current: -1;
+    in-out property <bool> branch-open;
+    /// The line the branch belongs to.
+    out property <int> branch-of: -1;
+    callback load-branch(int);
+    callback choose(int);
+    callback choose-in-branch(int);
+    callback jump(string);
+
+    public function pick(row: int) {
+        if (entries[row].leads-on) {
+            unfold(row);
+            branch-current = 0;
+        } else {
+            choose(row);
+        }
+    }
+    public pure function is-unfolded(row: int) -> bool {
+        return branch-open && branch-of == row;
+    }
+    public function unfold(row: int) {
+        branch-open = entries[row].leads-on;
+        branch-current = -1;
+        if (branch-open) {
+            branch-of = row;
+            load-branch(row);
+        }
+    }
+    public function key(key: string) {
+        if (key == Key.DownArrow || key == Key.UpArrow) {
+            step(key == Key.DownArrow ? 1 : -1);
+        } else if (key == Key.RightArrow && current >= 0 && entries[current].leads-on) {
+            pick(current);
+        } else if (key == Key.LeftArrow) {
+            branch-open = false;
+        } else if (key == Key.Return) {
+            if (branch-open && branch-current >= 0) { choose-in-branch(branch-current); }
+            else if (current >= 0) { pick(current); }
+        } else {
+            jump(key);
+        }
+    }
+    function step(by: int) {
+        if (branch-open) {
+            branch-current = next(branch-current, by, branch.length);
+        } else {
+            current = next(current, by, entries.length);
+        }
+    }
+    pure function next(from: int, by: int, count: int) -> int {
+        return from < 0 ? (by > 0 ? 0 : count - 1) : Math.mod(from + by + count, count);
+    }
+}

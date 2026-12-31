@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "sizes": {
+    "adrenaline-1.0.0-linux-x86_64.AppImage": 18450936,
+    "adrenaline-1.0.0-linux-x86_64.deb": 19567864,
+    "adrenaline-1.0.0-linux-x86_64.pkg.tar.zst": 18642504,
+    "adrenaline-1.0.0-linux-x86_64.rpm": 20096148,
+    "adrenaline-1.0.0-linux-x86_64.tar.gz": 19196516,
+    "adrenaline-1.0.0-windows-arm64-portable.zip": 13757911,
+    "adrenaline-1.0.0-windows-arm64-setup.exe": 10077688,
+    "adrenaline-1.0.0-windows-x64-portable.zip": 16091757,
+    "adrenaline-1.0.0-windows-x64-setup.exe": 12212933
+  }
+}

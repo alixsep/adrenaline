@@ -1,0 +1,51 @@
+.parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px minmax(0, 1fr);
+}
+
+.computer {
+  background: var(--pane);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 60px;
+  padding: 0 var(--inset);
+  font: 800 24px var(--display);
+}
+
+.computer li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--inset);
+  height: 52px;
+  padding-right: 10px;
+  line-height: 20px;
+}
+
+.computer li p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.computer small {
+  display: block;
+  color: var(--faint);
+  font-size: var(--small);
+}
+
+@media (hover: hover) {
+  .computer li:hover {
+    background: var(--hover);
+  }
+}
+
+@container window (width < 1000px) {
+  .parts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

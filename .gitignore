@@ -1,0 +1,6 @@
+/target
+__pycache__/
+node_modules/
+/site/dist
+/site/build
+/site/src/from-app

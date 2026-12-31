@@ -1,0 +1,35 @@
+.quiet,
+.button,
+.primary {
+  height: var(--control);
+  padding: 0 12px;
+  border-radius: var(--control-radius);
+  white-space: nowrap;
+}
+
+.quiet {
+  color: var(--muted);
+}
+
+.button {
+  min-width: 48px;
+  background: var(--raised);
+  text-align: center;
+}
+
+.primary {
+  background: var(--record);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .quiet:hover {
+    color: var(--text);
+  }
+
+  .button:hover {
+    background: var(--record);
+    color: var(--ink);
+  }
+}

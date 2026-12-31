@@ -1,0 +1,5 @@
+.content {
+  max-width: calc(1360px + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}

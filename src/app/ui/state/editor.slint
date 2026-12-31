@@ -1,0 +1,56 @@
+export enum PatternUse { none, read, rename }
+
+export struct EditorSong { title: string, name: string, changed: bool, renamed: bool, chosen: bool }
+
+export struct EditorField {
+    label: string,
+    value: string,
+    hint: string,
+    changed: bool,
+    long: bool,
+    fixed: bool,
+}
+
+export global Editor {
+    in property <bool> open;
+    in property <string> heading;
+    in property <string> note;
+    in property <int> changed;
+    in property <[EditorSong]> songs;
+    in property <[EditorField]> main;
+    in property <[EditorField]> more;
+    in property <bool> can-rename;
+    in property <string> file-name;
+    in property <bool> renamed;
+    in property <bool> has-cover;
+    in property <image> cover;
+    in property <string> cover-note;
+    in property <PatternUse> pattern-use;
+    in property <string> pattern;
+    in property <string> pattern-result;
+    in property <[string]> places;
+    in-out property <bool> naming-field;
+    in property <int> new-field: -1;
+    callback choose(int, bool, bool);
+    callback choose-all;
+    callback step(int);
+    callback edited(int, string);
+    callback revert(int);
+    callback remove-field(int);
+    callback add-field-menu(length, length);
+    callback add-field(string);
+    callback file-name-edited(string);
+    callback tools-menu(length, length);
+    callback pattern-edited(string);
+    callback apply-pattern;
+    callback close-pattern;
+    callback choose-cover;
+    callback remove-cover;
+    callback save;
+    callback cancel;
+    public function escape() {
+        if (naming-field) { naming-field = false; }
+        else if (pattern-use != PatternUse.none) { close-pattern(); }
+        else if (changed == 0) { cancel(); }
+    }
+}

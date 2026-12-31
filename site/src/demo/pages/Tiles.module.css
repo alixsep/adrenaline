@@ -1,0 +1,46 @@
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.tiles button {
+  display: block;
+  width: 100%;
+  padding-bottom: 10px;
+}
+
+.tiles img {
+  width: 100%;
+  height: auto;
+  margin-bottom: 8px;
+  aspect-ratio: 1;
+}
+
+.tiles b,
+.tiles small {
+  display: block;
+  overflow: hidden;
+  padding: 0 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tiles small {
+  color: var(--faint);
+  font-size: var(--small);
+}
+
+.tiles button:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .tiles button:hover {
+    background: var(--record);
+    color: var(--ink);
+  }
+
+  .tiles button:hover small {
+    color: inherit;
+  }
+}

@@ -1,0 +1,108 @@
+.strip {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--inset);
+  height: var(--strip);
+  padding: 0 8px 0 5px;
+  background: var(--pane);
+}
+
+.tabs {
+  display: flex;
+}
+
+.tabs > :first-child {
+  margin-right: 8px;
+}
+
+.tabs > :last-child {
+  padding-left: 7px;
+  background: linear-gradient(var(--line), var(--line)) 0 50% / 2px 18px no-repeat;
+}
+
+.tools {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tools > div {
+  color: var(--faint);
+}
+
+.tools > .open {
+  color: var(--record);
+}
+
+.search {
+  display: flex;
+  flex: 0 1 330px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: var(--control);
+  margin-right: 4px;
+  padding-left: 10px;
+  border-radius: var(--control-radius);
+  background: #ffffff0a;
+  color: var(--faint);
+}
+
+.search:focus-within {
+  background: var(--raised);
+}
+
+.search svg {
+  flex: none;
+}
+
+.search input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding-right: 8px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.search input::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+@container window (width < 1100px) {
+  .strip {
+    display: block;
+    height: calc(2 * var(--strip));
+  }
+
+  .tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tools {
+    height: var(--strip);
+    padding-left: 9px;
+  }
+
+  .search {
+    flex: 1;
+  }
+}
+
+@container window (width < 480px) {
+  .tools > button {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

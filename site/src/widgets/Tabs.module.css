@@ -1,0 +1,34 @@
+.tabs {
+  display: flex;
+}
+
+.tabs button {
+  display: flex;
+  gap: 4px;
+  height: var(--strip);
+  padding: 0 9px;
+  color: var(--faint);
+  font: 800 25px/var(--strip) var(--display);
+  white-space: nowrap;
+}
+
+.tabs [aria-pressed="true"] {
+  color: var(--record);
+}
+
+.tabs sup {
+  height: 14px;
+  margin-top: 9px;
+  color: var(--muted);
+  font: 700 12px/14px "Adrenaline Text", system-ui, sans-serif;
+}
+
+.tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .tabs [aria-pressed="false"]:hover {
+    color: var(--text);
+  }
+}

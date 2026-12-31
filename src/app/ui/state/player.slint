@@ -1,0 +1,142 @@
+import { SongRow } from "collection.slint";
+
+export enum PlayOrder { as-listed, shuffled, repeat-all, repeat-one }
+
+/// `until` is the line of artists up to the end of this one.
+export struct PlayingArtist { name: string, until: string }
+
+export global Deck {
+    in property <bool> has-song;
+    in property <string> title;
+    in property <string> artist;
+    in property <[PlayingArtist]> artists;
+    in property <string> album;
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <image> large-cover;
+    in property <bool> has-large-cover;
+    callback large-cover-resized(int);
+    in property <bool> has-waveform;
+    in property <int> waveform-version;
+    /// Width, height, whether it is still to be played, and the version.
+    pure callback drawn-waveform(int, int, bool, int) -> image;
+    in property <bool> playing;
+    in property <PlayOrder> order;
+    in property <float> progress;
+    in property <string> elapsed;
+    in property <string> total;
+    pure callback time-at(float, string) -> string;
+    in-out property <float> volume: 0.8;
+    callback toggle;
+    callback next;
+    callback previous;
+    callback change-order;
+    callback seek(float);
+    callback volume-changed(float);
+    callback menu(length, length);
+    callback show-song;
+    /// Which one, and whether the ones already shown stay.
+    callback show-artist(int, bool);
+    callback show-album;
+    in property <int> texture-frame;
+    /// The area to draw and the rows of the whole texture, in cells, then the frame.
+    pure callback drawn-texture(int, int, int, int, int, int) -> image;
+}
+
+export global Queue {
+    in property <[SongRow]> rows;
+    in property <string> summary;
+    in property <[SongRow]> suggestions;
+    callback play(int);
+    callback play-suggestion(int);
+    callback covers-resized(float);
+    callback remove(int);
+    callback clear;
+    callback save;
+}
+
+/// Every float is the place of a slider.
+export global Effects {
+    in-out property <bool> open;
+    out property <length> x;
+    out property <length> y;
+    in-out property <bool> shows-more;
+    in property <bool> heard;
+    in property <string> summary;
+    in property <int> preset;
+    in property <bool> linked;
+    in property <float> speed: 0.5;
+    in property <float> speed-step;
+    in property <string> speed-shown;
+    in property <float> pitch: 0.5;
+    in property <float> pitch-step;
+    in property <string> pitch-shown;
+    in property <float> reverb;
+    in property <string> reverb-shown;
+    in property <float> length;
+    in property <string> length-shown;
+    in property <float> size;
+    in property <string> size-shown;
+    in property <float> low-cut;
+    in property <float> high-cut: 1;
+    in property <string> cuts-shown;
+    callback set-speed(float);
+    callback set-pitch(float);
+    callback toggle-link;
+    callback set-reverb(float);
+    callback set-length(float);
+    callback set-size(float);
+    callback set-low-cut(float);
+    callback set-high-cut(float);
+    callback use-preset(int);
+    public function show(left: length, top: length) {
+        x = left;
+        y = top;
+        open = true;
+    }
+}
+
+export struct BandNode { x: float, y: float, frequency: string, gain: string, width: string, shape: int }
+
+export global Equalizer {
+    in property <bool> enabled;
+    in property <[BandNode]> bands;
+    in property <string> line;
+    in property <string> area;
+    in property <string> preset;
+    in property <bool> own-preset;
+    in property <bool> unsaved;
+    in property <float> preamp;
+    in property <string> preamp-shown;
+    in-out property <int> selected;
+    callback resized(int, int);
+    callback toggle;
+    pure callback nearest(float, float) -> int;
+    callback place(int, float, float);
+    callback add(float, float);
+    callback remove(int);
+    callback step-frequency(int);
+    callback step-gain(int);
+    callback step-width(int);
+    callback set-shape(int);
+    callback set-preamp(float);
+    callback make-room;
+    callback choose-preset(length, length);
+    callback save-preset(string);
+    callback delete-preset;
+    callback import;
+    callback export;
+}
+
+export enum LyricsState { loading, ready, searching, not-found, offline }
+
+export global LyricsText {
+    in property <[string]> lines;
+    in property <bool> timed;
+    in property <int> current: -1;
+    in property <bool> glides;
+    in property <LyricsState> state;
+    callback opened;
+    callback look-online;
+    callback seek(int);
+}

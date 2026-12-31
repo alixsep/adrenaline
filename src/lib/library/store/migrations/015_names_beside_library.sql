@@ -1,0 +1,1 @@
+ALTER TABLE shared ADD COLUMN is_beside_files INTEGER NOT NULL DEFAULT 0;

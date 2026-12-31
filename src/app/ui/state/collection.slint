@@ -1,0 +1,116 @@
+export enum SortColumn { position, title, artist, album, genre, year, plays, duration, added, rating }
+
+export struct SongRow {
+    number: string,
+    title: string,
+    artist: string,
+    album: string,
+    genre: string,
+    year: string,
+    added: string,
+    plays: string,
+    duration: string,
+    rating: int,
+    current: bool,
+    selected: bool,
+    has-cover: bool,
+    cover: image,
+}
+
+export struct GroupCard { title: string, subtitle: string, count: int, opened: bool, has-cover: bool, cover: image }
+
+export struct AlbumArtist { name: string, is-listed: bool }
+
+export struct AlbumSong { number: string, title: string, duration: string, current: bool }
+
+export struct PlaylistRow { name: string, icon: string, count: string, smart: bool, builtin: bool }
+
+export global Songs {
+    in property <[SongRow]> rows;
+    in property <int> count;
+    in property <string> summary;
+    in property <[image]> header-covers;
+    in property <SortColumn> sorted-by;
+    in property <bool> descending;
+    in property <bool> reorderable;
+    in property <bool> with-album: true;
+    in property <bool> with-genre: true;
+    in property <bool> with-year;
+    in property <bool> with-added;
+    in property <bool> with-plays: true;
+    in property <bool> with-rating;
+    in property <string> place;
+    in property <int> current: -1;
+    out property <int> reveal-row;
+    out property <bool> reveals-smoothly;
+    out property <int> reveals;
+    public function reveal(row: int, smoothly: bool) {
+        reveal-row = row;
+        reveals-smoothly = smoothly;
+        reveals += 1;
+    }
+    in-out property <string> search;
+    callback search-edited(string);
+    callback save-search;
+    callback sort(SortColumn);
+    callback press(int, bool, bool);
+    callback release(int, bool, bool);
+    callback play(int);
+    callback rate(int, int);
+    callback menu(int, length, length);
+    callback key(string, bool, bool);
+    callback edit;
+}
+
+export global Groups {
+    in property <string> order;
+    callback choose-order(length, length);
+    in property <[GroupCard]> cards;
+    in property <int> count;
+    in property <int> open: -1;
+    in property <string> title;
+    in property <[AlbumArtist]> artists;
+    in property <string> year;
+    in property <string> summary;
+    in property <string> place;
+    in property <int> current: -1;
+    out property <int> reveal-row;
+    out property <int> reveals;
+    public function reveal(row: int) {
+        reveal-row = row;
+        reveals += 1;
+    }
+    in property <color> colour: #d9d5cc;
+    in property <[AlbumSong]> album;
+    in property <int> album-length;
+    callback toggle(int);
+    /// Opens it together with what is open, or takes it out again.
+    callback toggle-too(int);
+    callback show-artist(string);
+    callback show-year(string);
+    callback play(int);
+    callback play-open(bool);
+    callback play-album-song(int);
+    callback album-song-menu(int, length, length);
+    callback menu(int, length, length);
+    callback tile-resized(float);
+}
+
+export global Playlists {
+    in property <[PlaylistRow]> rows;
+    in property <int> open: -1;
+    in property <string> name;
+    in property <string> description;
+    in-out property <string> query;
+    in property <bool> smart;
+    in property <bool> builtin;
+    in-out property <int> renaming: -1;
+    in property <int> built-in-rows;
+    in property <bool> shows-all;
+    callback toggle-all;
+    callback select(int);
+    callback rename(int, string);
+    callback menu(int, length, length);
+    callback add-menu(length, length);
+    callback query-edited(string);
+}

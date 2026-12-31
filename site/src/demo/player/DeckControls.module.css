@@ -1,0 +1,118 @@
+.controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 82px;
+  padding-right: 4px;
+}
+
+.effects {
+  position: relative;
+}
+
+.heard {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control);
+  padding: 0 10px 0 7px;
+  border-radius: var(--control-radius);
+  background: var(--ink);
+  color: var(--record);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.panel {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 10px);
+  left: 0;
+  width: 340px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+.clock {
+  width: 136px;
+  margin-left: 20px;
+  font: 800 38px/44px var(--display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clock span {
+  margin-left: 6px;
+  font: 400 16px "Adrenaline Text", sans-serif;
+  opacity: 0.6;
+}
+
+.window {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  margin-left: 12px;
+  padding: 4px 0;
+}
+
+.buttons,
+.volume {
+  display: flex;
+  align-items: center;
+}
+
+.volume {
+  --track: rgb(12 12 13 / 0.22);
+}
+
+.volume > :last-child {
+  width: 86px;
+}
+
+@container window (width < 1000px) {
+  .clock,
+  .heard span {
+    display: none;
+  }
+
+  .heard {
+    padding: 0 7px;
+  }
+}
+
+@container window (width < 720px) {
+  .controls {
+    height: 60px;
+    padding: 0 6px;
+  }
+
+  .effects {
+    position: static;
+  }
+
+  .panel {
+    top: calc(100% + 48px);
+    width: 100%;
+  }
+
+  .window {
+    margin-left: auto;
+  }
+
+  .window {
+    justify-content: center;
+  }
+
+  .volume {
+    display: none;
+  }
+}
+
+@container window (width < 400px) {
+  .buttons > :nth-child(1),
+  .buttons > :nth-child(3) {
+    display: none;
+  }
+}

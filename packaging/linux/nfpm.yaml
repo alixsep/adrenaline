@@ -1,0 +1,62 @@
+name: adrenaline
+arch: ${ARCH}
+version: ${VERSION}
+section: sound
+maintainer: Alixsep <alixsep@users.noreply.github.com>
+vendor: Alixsep
+description: |
+  Rust-based native music player that keeps your collection in order
+  Plays MP3, FLAC, AAC, ALAC, Vorbis, Opus, WAV and AIFF without gaps.
+  Browses and tags music, finds missing details and duplicates, shows synced
+  lyrics, and can undo every change it makes to a file.
+homepage: https://github.com/alixsep/adrenaline
+license: AGPL-3.0-only
+contents:
+  - src: target/linux/stage/usr
+    dst: /usr
+    type: tree
+  - src: target/linux/package.deb
+    dst: /usr/lib/adrenaline/package
+    packager: deb
+  - src: target/linux/package.rpm
+    dst: /usr/lib/adrenaline/package
+    packager: rpm
+  - src: target/linux/package.pkg.tar.zst
+    dst: /usr/lib/adrenaline/package
+    packager: archlinux
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.35)
+      - libstdc++6
+      - libasound2 | libasound2t64
+      - libfontconfig1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libx11-6
+      - libx11-xcb1
+      - libxcursor1
+      - libxi6
+  rpm:
+    depends:
+      - libc.so.6(GLIBC_2.35)(64bit)
+      - libstdc++.so.6()(64bit)
+      - libasound.so.2()(64bit)
+      - libfontconfig.so.1()(64bit)
+      - libxkbcommon.so.0()(64bit)
+      - libxkbcommon-x11.so.0()(64bit)
+      - libX11.so.6()(64bit)
+      - libX11-xcb.so.1()(64bit)
+      - libXcursor.so.1()(64bit)
+      - libXi.so.6()(64bit)
+  archlinux:
+    depends:
+      - glibc
+      - gcc-libs
+      - alsa-lib
+      - fontconfig
+      - libxkbcommon
+      - libxkbcommon-x11
+      - libx11
+      - libxcursor
+      - libxi

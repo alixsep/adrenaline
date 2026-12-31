@@ -1,0 +1,41 @@
+import { ListView as PlainListView } from "std-widgets.slint";
+import { Places } from "state.slint";
+
+/// Opens where it was left. Slint only treats a component with this very name as a list.
+export component ListView inherits PlainListView {
+    in property <string> place;
+    in property <int> count;
+    /// Zero when the rows differ in height: then the last row in view is remembered, not the distance from the top.
+    in property <length> row-height;
+    private property <string> opened;
+    private property <bool> is-laid-out: self.visible-height > 0px && self.content-height > 0px;
+
+    mouse-drag-pan-enabled: false;
+    init => { root.come-back(); }
+    changed place => { root.come-back(); }
+    changed row-height => { root.come-back(); }
+    changed is-laid-out => { root.come-back(); }
+    changed content-y => {
+        if (root.place == "" || root.place != root.opened || !root.is-laid-out) { return; }
+        if (root.row-height > 0px) { Places.leave(root.place, -root.content-y / root.row-height); }
+        else { Places.leave(root.place, Math.floor((root.visible-height - root.content-y) / root.content-height * root.count + 0.01) - 1); }
+    }
+
+    function come-back() {
+        if (root.place == "") { return; }
+        root.opened = root.place;
+        Places.leave(root.place, Places.left(root.place));
+        if (root.row-height > 0px) { root.content-y = -Places.left(root.place) * root.row-height; }
+        else { root.ensure-row-visible(Places.left(root.place), ScrollBehavior.instant); }
+    }
+}
+
+export component ScrollArea inherits Flickable {
+    in property <string> place;
+
+    init => { root.come-back(); }
+    changed place => { root.come-back(); }
+    changed content-y => { Places.leave(root.place, -root.content-y / 1px); }
+
+    function come-back() { root.content-y = -Places.left(root.place) * 1px; }
+}

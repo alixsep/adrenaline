@@ -1,0 +1,202 @@
+.statistics {
+  container: statistics / inline-size;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  padding: 1px 0;
+  background: #232326;
+}
+
+.figures > div {
+  height: 91px;
+  padding: 10px var(--inset);
+  background: var(--pane);
+  color: var(--muted);
+  font-size: var(--small);
+  white-space: nowrap;
+}
+
+.figures dd:nth-of-type(1) {
+  color: var(--text);
+  font: 800 30px/36px var(--display);
+}
+
+.figures dd:last-child {
+  color: var(--faint);
+}
+
+.parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.heading {
+  overflow: hidden;
+  height: var(--heading);
+  padding: 0 var(--inset);
+  font: 800 22px/var(--heading) var(--display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.heading small {
+  margin-left: 8px;
+  color: var(--muted);
+  font: 400 var(--small) "Adrenaline Text", system-ui, sans-serif;
+}
+
+.bars {
+  display: flex;
+  height: 176px;
+  margin: 6px var(--inset) 28px 52px;
+  border-bottom: 1px solid var(--raised);
+  background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 50%;
+}
+
+.bars li {
+  position: relative;
+  flex: 1;
+  height: 100%;
+}
+
+.bars li::before {
+  content: "";
+  position: absolute;
+  inset: auto clamp(1px, 12%, 6px) 0;
+  height: calc(var(--part) * 94%);
+  max-width: 64px;
+  border-radius: 3px 3px 0 0;
+  background: var(--record);
+}
+
+.bars .dim::before {
+  opacity: 0.45;
+}
+
+.bars span {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 1px;
+  color: var(--faint);
+  font-size: var(--small);
+  white-space: nowrap;
+}
+
+.clock {
+  display: grid;
+  grid-template-columns: 38px repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  padding: 0 var(--inset) var(--inset) 0;
+  color: var(--faint);
+  font-size: var(--small);
+  line-height: 16px;
+}
+
+.clock > span {
+  padding-right: 6px;
+  text-align: right;
+}
+
+.clock i {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--record) calc(100% * var(--part)), #1a1a1e);
+}
+
+.clock small {
+  padding-top: 4px;
+}
+
+.leaders button {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 44px;
+  padding-right: var(--inset);
+  line-height: 18px;
+}
+
+.leaders button::after {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  left: 44px;
+  width: calc((100% - 58px) * var(--part));
+  height: 2px;
+  background: var(--record);
+}
+
+.leaders span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaders span:last-child {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.leaders small {
+  display: block;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: var(--small);
+  text-overflow: ellipsis;
+}
+
+.leaders button:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .leaders button:hover {
+    background: var(--hover);
+  }
+}
+
+@container statistics (width < 960px) {
+  .figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .parts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container statistics (width < 560px) {
+  .statistics > :first-child {
+    flex-wrap: wrap;
+    padding-block: 10px;
+  }
+
+  .statistics > :first-child > :first-child {
+    flex-basis: 100%;
+  }
+
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bars {
+    margin-left: var(--inset);
+  }
+
+  .bars li:nth-child(6n + 4) span {
+    display: none;
+  }
+
+  .clock {
+    gap: 1px;
+  }
+
+  .clock i {
+    border-radius: 1px;
+  }
+}

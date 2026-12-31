@@ -1,0 +1,30 @@
+.choice {
+  display: flex;
+  gap: 2px;
+}
+
+.option {
+  height: var(--control);
+  padding: 0 12px;
+  border-radius: var(--control-radius);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.option[aria-pressed="true"] {
+  background: var(--record);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .option[aria-pressed="false"]:hover {
+    color: var(--text);
+  }
+}
+
+@container window (width < 340px) {
+  .option {
+    padding: 0 9px;
+  }
+}

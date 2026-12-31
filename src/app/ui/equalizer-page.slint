@@ -1,0 +1,172 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Choice, IconButton, Slider, TextButton, TextField, Toggle } from "widgets.slint";
+import { PageHeader } from "page-header.slint";
+import { BandNode, Equalizer, Wheel } from "state.slint";
+
+component Stepper inherits VerticalLayout {
+    in property <string> label;
+    in property <string> shown;
+    callback step(int);
+    spacing: 2px;
+    Text { text: root.label; color: Theme.faint; font-size: Theme.small; horizontal-alignment: center; }
+    Rectangle {
+        width: 118px;
+        height: Theme.control;
+        border-radius: Theme.control-radius;
+        background: #ffffff0a;
+        accessible-role: spinbox;
+        accessible-label: root.label;
+        accessible-value: root.shown;
+        TouchArea { scroll-event(event) => { root.step(Wheel.steps(event.delta-y)); return accept; } }
+        IconButton { x: 0; glyph: 12px; icon: Icons.minimize; label: "Less"; clicked => { root.step(-1); } }
+        Text { text: root.shown; color: Theme.text; }
+        IconButton { x: parent.width - self.width; glyph: 12px; icon: Icons.add; label: "More"; clicked => { root.step(1); } }
+    }
+}
+
+component Graph inherits Rectangle {
+    private property <int> held: -1;
+    private property <int> pointed: -1;
+    private property <[string]> frequencies: ["50", "100", "200", "500", "1k", "2k", "5k", "10k"];
+    private property <[float]> places: [0.1326, 0.2330, 0.3333, 0.4660, 0.5663, 0.6667, 0.7993, 0.8997];
+
+    background: Theme.pane;
+    clip: true;
+    changed width => { Equalizer.resized(self.width / 1px, self.height / 1px); }
+    changed height => { Equalizer.resized(self.width / 1px, self.height / 1px); }
+    init => { Equalizer.resized(self.width / 1px, self.height / 1px); }
+
+    for place[index] in root.places: Rectangle {
+        x: root.width * place;
+        width: 1px;
+        background: Theme.line;
+        Text { x: 6px; y: parent.height - self.height - 6px; text: root.frequencies[index]; color: Theme.faint; font-size: Theme.small; }
+    }
+    for level in [10, 5, 0, -5, -10]: Rectangle {
+        y: root.height * (0.5 - level / 30);
+        height: 1px;
+        background: level == 0 ? #ffffff30 : Theme.line;
+        if root.height > 200px || Math.mod(level, 10) == 0: Text { x: Theme.inset; y: 3px; text: (level > 0 ? "+" : "") + level + (level == 10 ? " dB" : ""); color: Theme.faint; font-size: Theme.small; }
+    }
+    Path { width: 100%; height: 100%; viewbox-width: root.width / 1px; viewbox-height: root.height / 1px; commands: Equalizer.area; fill: Theme.record.with-alpha(Equalizer.enabled ? 0.22 : 0.06); }
+    Path { width: 100%; height: 100%; viewbox-width: root.width / 1px; viewbox-height: root.height / 1px; commands: Equalizer.line; stroke: Equalizer.enabled ? Theme.record : Theme.faint; stroke-width: 2px; }
+    for band[index] in Equalizer.bands: Rectangle {
+        property <bool> chosen: Equalizer.selected == index;
+        x: root.width * band.x - self.width / 2;
+        y: root.height * band.y - self.height / 2;
+        width: chosen ? 18px : root.pointed == index ? 16px : 12px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: chosen ? Theme.ink : Equalizer.enabled ? Theme.record : Theme.faint;
+        border-width: chosen ? 4px : 0px;
+        border-color: Equalizer.enabled ? Theme.record : Theme.faint;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.held >= 0 ? grabbing : root.pointed >= 0 ? grab : default;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.held = Equalizer.nearest(self.mouse-x / self.width, self.mouse-y / self.height);
+                if (root.held >= 0) { Equalizer.selected = root.held; }
+                if (event.button == PointerEventButton.right && root.held >= 0) {
+                    Equalizer.remove(root.held);
+                    root.held = -1;
+                    root.pointed = -1;
+                }
+            }
+            if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) { root.held = -1; }
+            if (event.kind == PointerEventKind.move) { root.pointed = Equalizer.nearest(self.mouse-x / self.width, self.mouse-y / self.height); }
+        }
+        moved => { if (self.pressed && root.held >= 0) { Equalizer.place(root.held, self.mouse-x / self.width, self.mouse-y / self.height); } }
+        double-clicked => {
+            if (Equalizer.nearest(self.mouse-x / self.width, self.mouse-y / self.height) < 0) { Equalizer.add(self.mouse-x / self.width, self.mouse-y / self.height); }
+        }
+        scroll-event(event) => {
+            if (Equalizer.selected < 0) { return reject; }
+            Equalizer.step-width(-Wheel.steps(event.delta-y));
+            return accept;
+        }
+    }
+}
+
+export component EqualizerPage inherits Rectangle {
+    private property <bool> naming;
+    private property <bool> has-band: Equalizer.selected >= 0 && Equalizer.selected < Equalizer.bands.length;
+    private property <BandNode> band: Equalizer.bands[Equalizer.selected];
+    private property <length> tools-height: 48px;
+    private property <length> band-height: 72px;
+
+    PageHeader {
+        y: 0;
+        title: "Equalizer";
+        subtitle: "Drag points to shape the sound. Double-click adds one, right-click removes it.";
+        Toggle { label: "Equalizer"; on: Equalizer.enabled; toggled => { Equalizer.toggle(); } }
+    }
+
+    if !root.naming: HorizontalLayout {
+        x: Theme.inset;
+        y: Theme.header;
+        width: parent.width - 2 * Theme.inset;
+        height: Theme.control;
+        spacing: 6px;
+        TextButton { text: Equalizer.preset; icon: Icons.down; clicked => { Equalizer.choose-preset(self.absolute-position.x, self.absolute-position.y + self.height); } }
+        if Equalizer.unsaved: TextButton { text: "Save as preset"; clicked => { root.naming = true; } }
+        if Equalizer.own-preset: IconButton { icon: Icons.trash; label: "Delete this preset"; clicked => { Equalizer.delete-preset(); } }
+        Rectangle { horizontal-stretch: 1; }
+        TextButton { text: "Import"; icon: Icons.import; clicked => { Equalizer.import(); } }
+        TextButton { text: "Export"; icon: Icons.export; clicked => { Equalizer.export(); } }
+    }
+    if root.naming: HorizontalLayout {
+        x: Theme.inset;
+        y: Theme.header;
+        height: Theme.control;
+        spacing: 6px;
+        name := TextField { width: 240px; hint: "Name this preset"; init => { self.focus-input(); } accepted => { save.clicked(); } escaped => { root.naming = false; return accept; } }
+        save := TextButton { text: "Save"; primary: true; enabled: name.text != ""; clicked => { if (name.text != "") { Equalizer.save-preset(name.text); root.naming = false; } } }
+        TextButton { text: "Cancel"; clicked => { root.naming = false; } }
+    }
+
+    Graph {
+        x: 0;
+        y: Theme.header + root.tools-height;
+        width: 100%;
+        height: parent.height - self.y - root.band-height - Theme.tall-row;
+    }
+
+    HorizontalLayout {
+        x: Theme.inset;
+        y: parent.height - root.band-height - Theme.tall-row;
+        width: parent.width - 2 * Theme.inset;
+        height: root.band-height;
+        spacing: 10px;
+        cross-axis-alignment: end;
+        padding-bottom: 6px;
+        if root.has-band: Stepper { label: "Frequency"; shown: root.band.frequency; step(by) => { Equalizer.step-frequency(by); } }
+        if root.has-band: Stepper { label: "Gain"; shown: root.band.gain; step(by) => { Equalizer.step-gain(by); } }
+        if root.has-band: Stepper { label: "Width"; shown: root.band.width; step(by) => { Equalizer.step-width(by); } }
+        if root.has-band && root.width > 660px: Choice { options: ["Low shelf", "Bell", "High shelf"]; chosen: root.band.shape; choose(index) => { Equalizer.set-shape(index); } }
+        if root.has-band: IconButton { icon: Icons.trash; label: "Remove this point"; clicked => { Equalizer.remove(Equalizer.selected); } }
+        if !root.has-band: Text { height: Theme.control; text: "Double-click the graph to add a point."; color: Theme.faint; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+    }
+
+    Rectangle {
+        x: 0;
+        y: parent.height - Theme.tall-row;
+        width: 100%;
+        height: Theme.tall-row;
+        Text { x: Theme.inset; y: 7px; text: "Volume before the equalizer"; color: Theme.text; }
+        Text { x: Theme.inset; y: 27px; text: "Boosted sound needs room above it, or loud parts distort."; color: Theme.faint; font-size: Theme.small; }
+        HorizontalLayout {
+            x: parent.width - self.width - Theme.inset;
+            width: self.preferred-width;
+            height: 100%;
+            cross-axis-alignment: center;
+            spacing: 12px;
+            Text { width: 60px; text: Equalizer.preamp-shown; color: Theme.muted; horizontal-alignment: right; }
+            if root.width > 700px: Slider { width: 160px; label: "Volume before the equalizer"; value: Equalizer.preamp / 30 + 0.5; moved(value) => { Equalizer.set-preamp((value - 0.5) * 30); } }
+            TextButton { text: "Make room"; clicked => { Equalizer.make-room(); } }
+        }
+    }
+}

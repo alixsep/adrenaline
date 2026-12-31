@@ -1,0 +1,97 @@
+export struct InboxRow {
+    section: string,
+    title: string,
+    artist: string,
+    note: string,
+    action: string,
+    ready: bool,
+    readable: bool,
+    lacks-details: bool,
+    other-answer: string,
+    has-cover: bool,
+    cover: image,
+}
+
+export struct FindingChoice { value: string, songs: int }
+
+export struct FindingRow {
+    title: string,
+    artist: string,
+    problem: string,
+    detail: string,
+    approval: string,
+    action: string,
+    compares-covers: bool,
+    cover: image,
+    album-cover: image,
+    choices: [FindingChoice],
+}
+
+export struct RecordRow { heading: string, title: string, subtitle: string, note: string, action: string }
+
+export struct FindingGroup { name: string, count: int }
+
+export global Maintenance {
+    in property <string> busy;
+}
+
+export global Inbox {
+    in property <[InboxRow]> rows;
+    in property <string> summary;
+    in property <string> folder;
+    in property <string> suggested-folder;
+    in property <string> suggestion-note;
+    in property <string> badge;
+    in property <int> ready;
+    in property <int> left-out;
+    callback add-songs;
+    callback choose-folder;
+    callback use-suggested-folder;
+    callback import;
+    callback answer(int);
+    callback decline(int);
+    callback edit(int);
+    callback leave-out(int);
+    callback bring-back;
+    callback paste(string);
+}
+
+export enum CheckupSection { problems, ignored }
+
+export global Checkup {
+    in property <int> lacking-covers;
+    in property <bool> finding-covers;
+    callback find-covers;
+    callback stop-finding-covers;
+    in-out property <CheckupSection> section;
+    in property <[RecordRow]> ignored;
+    in property <[FindingRow]> rows;
+    in property <[FindingGroup]> groups;
+    in property <int> group;
+    in property <string> summary;
+    in property <string> badge;
+    in property <int> fixable;
+    in property <int> approvable;
+    callback select-group(int);
+    callback approve(int);
+    callback approve-all;
+    callback act(int);
+    callback choose(int, int);
+    callback edit(int);
+    callback fix-all;
+    callback ask-again(int);
+    /// Every line under the same heading.
+    callback ask-again-about-all(int);
+    callback section-opened;
+    public function open(opened: CheckupSection) {
+        section = opened;
+        section-opened();
+    }
+}
+
+export global Changes {
+    in property <[RecordRow]> rows;
+    in property <string> summary;
+    callback opened;
+    callback undo(int);
+}

@@ -1,0 +1,120 @@
+name: Release
+
+# A tag such as v1.0.0 prepares a draft release. Started by hand, everything is built and tried but nothing is released.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    if: github.ref_type == 'tag'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the tag with the version
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+
+  build:
+    needs: version
+    if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, system: linux, runner: ubuntu-24.04 }
+          - { name: linux-arm64, system: linux, runner: ubuntu-24.04-arm }
+          - { name: windows, system: windows, runner: ubuntu-24.04 }
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - run: packaging/release.sh ${{ matrix.system }}
+        env:
+          ENGINE: docker
+      - uses: actions/upload-artifact@v7
+        with:
+          name: downloads-${{ matrix.name }}
+          path: target/dist/*
+          if-no-files-found: error
+
+  try-linux:
+    needs: build
+    if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, runner: ubuntu-24.04 }
+          - { name: linux-arm64, runner: ubuntu-24.04-arm }
+    name: Try ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: downloads-${{ matrix.name }}
+          path: target/dist
+      - name: Install and start it
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb dbus "$PWD"/target/dist/*.deb
+          packaging/linux/try.sh adrenaline
+          chmod +x target/dist/*.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 packaging/linux/try.sh target/dist/*.AppImage
+
+  try-windows:
+    needs: build
+    if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: x64, runner: windows-2025 }
+          - { name: arm64, runner: windows-11-arm }
+    name: Try windows-${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: downloads-windows
+          path: target/dist
+      - name: Install, start and remove it
+        shell: pwsh
+        run: packaging/windows/try.ps1 (Get-Item target/dist/*-windows-${{ matrix.name }}-setup.exe)
+
+  release:
+    needs: [build, try-linux, try-windows]
+    if: ${{ !failure() && !cancelled() && github.ref_type == 'tag' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Add checksums
+        run: cd dist && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Prove where the files were built
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/*
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "Adrenaline ${GITHUB_REF_NAME#v}" \
+            --notes-file packaging/release-notes.md --generate-notes

@@ -1,0 +1,190 @@
+import { Theme } from "theme.slint";
+import { Choice, Cover, Title } from "widgets.slint";
+import { ScrollArea } from "scrolling.slint";
+import { PageHeader } from "page-header.slint";
+import { Figure, Leader, ShareOfSongs, Statistics, StatisticsBar } from "state.slint";
+
+component Panel inherits Rectangle {
+    in property <string> title;
+    in property <string> note;
+
+    clip: true;
+    heading := Title { width: Math.min(self.preferred-width, parent.width - 2 * Theme.inset); text: root.title; }
+    Text { x: heading.x + heading.width + 12px; y: 1px; width: parent.width - self.x - Theme.inset; height: Theme.heading; text: root.note; color: Theme.muted; font-size: Theme.small; vertical-alignment: center; overflow: elide; }
+    Rectangle { x: 0; y: 0; width: 100%; height: 1px; background: Theme.line; }
+    @children
+}
+
+component Figures inherits Rectangle {
+    in property <[Figure]> figures;
+    private property <int> columns: self.width >= 840px ? 6 : 3;
+    private property <length> cell: Math.floor(self.width / columns / 1px) * 1px;
+
+    height: Math.ceil(figures.length / columns) * 92px;
+    for figure[index] in root.figures: Rectangle {
+        x: Math.mod(index, root.columns) * root.cell;
+        y: Math.floor(index / root.columns) * 92px;
+        width: root.cell;
+        height: 92px;
+        accessible-role: text;
+        accessible-label: figure.label + ": " + figure.value + ". " + figure.note;
+        Text { x: Theme.inset; y: 10px; width: parent.width - self.x; text: figure.label; color: Theme.muted; font-size: Theme.small; overflow: elide; }
+        Text { x: Theme.inset; y: 26px; width: parent.width - self.x; height: 36px; text: figure.value; color: Theme.text; font-family: Theme.display; font-size: 30px; font-weight: 800; vertical-alignment: center; overflow: elide; }
+        Text { x: Theme.inset; y: 64px; width: parent.width - self.x; text: figure.note; color: Theme.faint; font-size: Theme.small; overflow: elide; }
+        if Math.mod(index, root.columns) > 0: Rectangle { x: 0; width: 1px; background: Theme.line; }
+        if index >= root.columns: Rectangle { x: 0; y: 0; height: 1px; background: Theme.line; }
+    }
+}
+
+/// Bars over time. Pointing at one replaces the note with what it stands for.
+component Timeline inherits Panel {
+    in property <string> resting-note;
+    in property <[StatisticsBar]> bars;
+    in property <string> top;
+    in property <string> middle;
+    private property <length> axis: 52px;
+    private property <length> plot: self.height - Theme.heading - 34px;
+    private property <length> step: (self.width - axis - Theme.inset) / Math.max(1, bars.length);
+    private property <length> gap: step >= 24px ? 6px : 2px;
+    private property <int> pointed: touch.has-hover ? Math.clamp(Math.floor(touch.mouse-x / step), 0, bars.length - 1) : -1;
+
+    note: pointed >= 0 ? bars[pointed].note : resting-note;
+    for line in [{ at: 0, label: root.top }, { at: 0.5, label: root.middle }]: Rectangle {
+        y: Theme.heading + 6px + root.plot * line.at;
+        height: 1px;
+        Rectangle { x: root.axis; width: parent.width - root.axis - Theme.inset; background: Theme.line; }
+        Text { x: 0; width: root.axis - 8px; text: line.label; color: Theme.faint; font-size: Theme.small; horizontal-alignment: right; }
+    }
+    Rectangle { x: root.axis; y: Theme.heading + 6px + root.plot; width: parent.width - self.x - Theme.inset; height: 1px; background: Theme.raised; }
+    for bar[index] in root.bars: Rectangle {
+        x: root.axis + index * root.step;
+        y: Theme.heading + 6px;
+        width: root.step;
+        height: root.plot + 28px;
+        Rectangle {
+            property <length> size: bar.level == 0 ? 0px : Math.max(2px, root.plot * bar.level);
+            x: root.gap / 2;
+            y: root.plot - self.size;
+            width: Math.min(parent.width - root.gap, 64px);
+            height: self.size;
+            border-top-left-radius: Math.min(3px, self.size);
+            border-top-right-radius: Math.min(3px, self.size);
+            background: root.pointed < 0 || root.pointed == index ? Theme.record : Theme.record.with-alpha(0.45);
+        }
+        Text { x: Math.min(root.gap / 2, root.width - Theme.inset - parent.x - self.preferred-width); y: root.plot + 7px; text: bar.label; color: root.pointed == index ? Theme.text : Theme.faint; font-size: Theme.small; }
+    }
+    touch := TouchArea { x: root.axis; y: Theme.heading; width: root.step * root.bars.length; height: parent.height - self.y; }
+}
+
+component Hours inherits Panel {
+    private property <length> axis: 52px;
+    private property <length> line: 18px;
+    private property <length> step: Math.floor((self.width - axis - Theme.inset) / 24 / 1px) * 1px;
+    private property <int> pointed: touch.has-hover ? Math.clamp(Math.floor(touch.mouse-y / line), 0, 6) * 24 + Math.clamp(Math.floor(touch.mouse-x / step), 0, 23) : -1;
+
+    title: "Around the clock";
+    note: pointed >= 0 ? Statistics.hours[pointed].note : Statistics.busiest-hour;
+    height: Theme.heading + 7 * line + 34px;
+    for day[index] in Statistics.weekdays: Text { x: 0; y: Theme.heading + index * root.line; width: root.axis - 8px; height: root.line; text: day; color: Theme.faint; font-size: Theme.small; horizontal-alignment: right; vertical-alignment: center; }
+    for hour[index] in Statistics.hours: Rectangle {
+        x: root.axis + Math.mod(index, 24) * root.step;
+        y: Theme.heading + Math.floor(index / 24) * root.line;
+        width: root.step - 2px;
+        height: root.line - 2px;
+        border-radius: 2px;
+        background: hour.level == 0 ? Theme.pane : Theme.record.with-alpha(0.18 + 0.82 * hour.level);
+        border-width: root.pointed == index ? 1px : 0px;
+        border-color: Theme.text;
+    }
+    for hour in [0, 6, 12, 18]: Text { x: root.axis + hour * root.step; y: Theme.heading + 7 * root.line + 4px; text: hour + ":00"; color: Theme.faint; font-size: Theme.small; }
+    touch := TouchArea { x: root.axis; y: Theme.heading; width: 24 * root.step; height: 7 * root.line; }
+}
+
+component Leaders inherits Rectangle {
+    in property <string> title;
+    in property <[Leader]> leaders;
+    callback open(int);
+
+    height: Theme.heading + 10 * Theme.queue-row + Theme.inset;
+    Title { width: parent.width - 2 * Theme.inset; text: root.title; }
+    for leader[index] in root.leaders: Rectangle {
+        y: Theme.heading + index * Theme.queue-row;
+        height: Theme.queue-row;
+        background: touch.has-hover ? Theme.hover : transparent;
+        accessible-role: button;
+        accessible-label: leader.title + ", " + leader.plays;
+        accessible-action-default => { root.open(index); }
+        Rectangle { x: Theme.queue-row; y: parent.height - 3px; width: (parent.width - Theme.queue-row - Theme.inset) * leader.level; height: 2px; background: Theme.record; }
+        Cover { x: 0; width: Theme.queue-row; height: Theme.queue-row; source: leader.cover; present: leader.has-cover; }
+        Text { x: Theme.queue-row + 12px; y: 3px; width: parent.width - self.x - 88px; text: leader.title; color: Theme.text; overflow: elide; }
+        Text { x: Theme.queue-row + 12px; y: 21px; width: parent.width - self.x - 88px; text: leader.subtitle; color: Theme.faint; font-size: Theme.small; overflow: elide; }
+        Text { x: parent.width - 80px - Theme.inset; y: 3px; width: 80px; text: leader.plays; color: Theme.muted; horizontal-alignment: right; }
+        Text { x: parent.width - 80px - Theme.inset; y: 21px; width: 80px; text: leader.time; color: Theme.faint; font-size: Theme.small; horizontal-alignment: right; }
+        touch := TouchArea { mouse-cursor: pointer; clicked => { root.open(index); } }
+    }
+    if root.leaders.length == 0: Text { x: Theme.inset; y: Theme.heading; text: "Nothing played yet"; color: Theme.faint; }
+}
+
+component Shares inherits Rectangle {
+    in property <string> title;
+    in property <[ShareOfSongs]> shares;
+    private property <length> label: 84px;
+
+    height: Theme.heading + shares.length * 26px + Theme.inset;
+    Title { width: parent.width - 2 * Theme.inset; text: root.title; }
+    for share[index] in root.shares: Rectangle {
+        y: Theme.heading + index * 26px;
+        height: 26px;
+        accessible-role: text;
+        accessible-label: share.label + ", " + share.count;
+        Text { x: Theme.inset; width: root.label; height: 100%; text: share.label; color: Theme.muted; font-size: Theme.small; vertical-alignment: center; overflow: elide; }
+        Rectangle { x: Theme.inset + root.label; width: Math.max(2px, (parent.width - self.x - 64px) * share.level); height: 10px; border-top-right-radius: 3px; border-bottom-right-radius: 3px; background: Theme.record; }
+        Text { x: parent.width - 60px; width: 60px - Theme.inset; height: 100%; text: share.count; color: Theme.muted; font-size: Theme.small; horizontal-alignment: right; vertical-alignment: center; }
+    }
+}
+
+export component StatisticsPage inherits Rectangle {
+    init => { Statistics.opened(); }
+    private property <int> columns: self.width >= 1160px ? 4 : 2;
+    private property <length> column: self.width / columns;
+    private property <length> third: self.width / 3;
+
+    PageHeader {
+        y: 0;
+        title: "Statistics";
+        subtitle: Statistics.since;
+        Choice { options: ["Week", "Month", "Year", "All time"]; chosen: Statistics.period; choose(index) => { Statistics.choose-period(index); } }
+    }
+    ScrollArea {
+        place: "statistics";
+        y: Theme.header;
+        height: parent.height - self.y;
+        content-height: content.preferred-height;
+        content := VerticalLayout {
+            y: 0;
+            alignment: start;
+            Rectangle { height: 1px; background: Theme.line; }
+            Figures { figures: Statistics.figures; }
+            Timeline { height: 240px; title: "Listening"; resting-note: Statistics.busiest; bars: Statistics.timeline; top: Statistics.top; middle: Statistics.middle; }
+            Hours { }
+            Rectangle {
+                height: Math.ceil(4 / root.columns) * songs.height;
+                Rectangle { y: 0; height: 1px; background: Theme.line; }
+                songs := Leaders { x: 0; y: 0; width: root.column; title: "Songs"; leaders: Statistics.songs; open(row) => { Statistics.play-song(row); } }
+                Leaders { x: root.column; y: 0; width: root.column; title: "Artists"; leaders: Statistics.artists; open(row) => { Statistics.open-artist(row); } }
+                Leaders { x: root.columns == 4 ? 2 * root.column : 0px; y: root.columns == 4 ? 0px : songs.height; width: root.column; title: "Albums"; leaders: Statistics.albums; open(row) => { Statistics.open-album(row); } }
+                Leaders { x: (root.columns - 1) * root.column; y: root.columns == 4 ? 0px : songs.height; width: root.column; title: "Genres"; leaders: Statistics.genres; open(row) => { Statistics.open-genre(row); } }
+            }
+            Panel { height: Theme.heading; title: "Your collection"; }
+            Figures { figures: Statistics.collection; }
+            if Statistics.has-growth: Timeline { height: 200px; title: "Songs added"; resting-note: Statistics.growth-note; bars: Statistics.growth; top: Statistics.growth-top; middle: Statistics.growth-middle; }
+            Rectangle {
+                height: Math.max(decades.height, formats.height, qualities.height);
+                Rectangle { y: 0; height: 1px; background: Theme.line; }
+                decades := Shares { x: 0; y: 0; width: root.third; title: "Decades"; shares: Statistics.decades; }
+                formats := Shares { x: root.third; y: 0; width: root.third; title: "Formats"; shares: Statistics.formats; }
+                qualities := Shares { x: 2 * root.third; y: 0; width: root.third; title: "Quality"; shares: Statistics.qualities; }
+            }
+        }
+    }
+}

@@ -1,0 +1,116 @@
+import { ListView } from "scrolling.slint";
+import { Theme } from "theme.slint";
+import { Choice, Cover, TextButton } from "widgets.slint";
+import { PageHeader } from "page-header.slint";
+import { Empty, Records } from "records.slint";
+import { FindingChoice, Maintenance, Checkup, CheckupSection } from "state.slint";
+
+component ChoiceButton inherits Rectangle {
+    in property <FindingChoice> choice;
+    private property <bool> enabled: Maintenance.busy == "";
+    callback clicked;
+
+    height: Theme.control;
+    min-width: 72px;
+    preferred-width: line.preferred-width;
+    max-width: line.preferred-width;
+    border-radius: Theme.control-radius;
+    background: touch.has-hover ? Theme.record : Theme.raised;
+    opacity: !root.enabled ? 0.4 : touch.pressed ? 0.7 : 1;
+    accessible-role: button;
+    accessible-label: "Use " + root.choice.value;
+    accessible-action-default => { root.clicked(); }
+    line := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Text { text: root.choice.value; color: touch.has-hover ? Theme.ink : Theme.text; font-size: 14px; overflow: elide; vertical-alignment: center; }
+        if root.choice.songs > 0: Text { text: root.choice.songs; color: touch.has-hover ? Theme.ink : Theme.faint; font-size: Theme.small; horizontal-stretch: 0; vertical-alignment: center; }
+    }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component CheckupPage inherits Rectangle {
+    private property <bool> is-narrow: self.width < 600px;
+    private property <bool> on-problems: Checkup.section == CheckupSection.problems;
+    private property <length> top: Theme.header + (on-problems && Checkup.groups.length > 0 ? 40px : 0px);
+
+    PageHeader {
+        y: 0;
+        title: "Checkup";
+        subtitle: Maintenance.busy != "" ? Maintenance.busy : root.on-problems ? Checkup.summary : "Checkup leaves these alone until you want to be asked again.";
+        if root.on-problems && Checkup.approvable > 1: TextButton { text: root.is-narrow ? "Ignore all" : "Ignore all \{Checkup.approvable}"; clicked => { Checkup.approve-all(); } }
+        if root.on-problems && Checkup.lacking-covers > 0 && !Checkup.finding-covers: TextButton { text: "Find \{Checkup.lacking-covers}" + (root.is-narrow ? "" : Checkup.lacking-covers == 1 ? " cover online" : " covers online"); enabled: Maintenance.busy == ""; clicked => { Checkup.find-covers(); } }
+        if Checkup.finding-covers: TextButton { text: "Stop"; clicked => { Checkup.stop-finding-covers(); } }
+        if root.on-problems && Checkup.fixable > 0: TextButton { text: "Fix \{Checkup.fixable}" + (root.is-narrow ? "" : " automatically"); primary: true; enabled: Maintenance.busy == ""; clicked => { Checkup.fix-all(); } }
+        Choice { options: ["Problems", "Ignored"]; chosen: root.on-problems ? 0 : 1; choose(index) => { Checkup.open(index == 0 ? CheckupSection.problems : CheckupSection.ignored); } }
+    }
+    if root.on-problems && Checkup.groups.length > 0: HorizontalLayout {
+        x: Theme.inset - 12px;
+        y: Theme.header - 4px;
+        height: Theme.control;
+        alignment: start;
+        spacing: 2px;
+        for group[index] in Checkup.groups: TextButton { text: group.name + "  " + group.count; quiet: true; selected: index == Checkup.group; clicked => { Checkup.select-group(index); } }
+    }
+    if !root.on-problems: Records { x: 0; y: root.top; width: 100%; height: parent.height - root.top; place: "checkup ignored"; rows: Checkup.ignored; action-for-all: "Ask again about all"; chosen(row) => { Checkup.ask-again(row); } all-chosen(row) => { Checkup.ask-again-about-all(row); } }
+    if root.on-problems: ListView {
+        place: "checkup " + Checkup.groups[Checkup.group].name;
+        count: Checkup.rows.length;
+        x: 0;
+        y: root.top;
+        width: 100%;
+        height: parent.height - root.top;
+        for finding[index] in Checkup.rows: line := Rectangle {
+            private property <length> buttons: 210px;
+            private property <length> song-width: (self.width - buttons) * 0.4;
+            private property <length> covers: finding.compares-covers ? 90px : 0px;
+            private property <length> text-width: self.width - song-width - covers - buttons - 14px;
+            private property <bool> stacks-choices: finding.choices.length * 130px > text-width + 120px;
+            height: stacks-choices ? finding.choices.length * (Theme.control + 4px) + 16px : Theme.tall-row;
+            accessible-role: list-item;
+            accessible-label: finding.title + ", " + finding.artist;
+            accessible-action-default => { Checkup.edit(index); }
+            background: row.has-hover || approve.has-hover || act.has-hover ? Theme.hover : transparent;
+            row := TouchArea { double-clicked => { Checkup.edit(index); } }
+            Text { x: Theme.inset; y: 7px; width: line.song-width - 2 * Theme.inset; text: finding.title; color: Theme.text; overflow: elide; }
+            Text { x: Theme.inset; y: 27px; width: line.song-width - 2 * Theme.inset; text: finding.artist; color: Theme.muted; font-size: Theme.small; overflow: elide; }
+            if finding.compares-covers: Cover { x: line.song-width; y: 8px; width: 36px; height: 36px; source: finding.cover; present: finding.cover.width > 0; }
+            if finding.compares-covers: Cover { x: line.song-width + 40px; y: 8px; width: 36px; height: 36px; source: finding.album-cover; present: finding.album-cover.width > 0; }
+            Text { x: line.song-width + line.covers; y: 7px; width: line.text-width; text: finding.problem; color: Theme.text; overflow: elide; }
+            Text { x: line.song-width + line.covers; y: 27px; width: line.text-width; text: finding.detail; color: Theme.muted; font-size: Theme.small; overflow: elide; }
+            if finding.choices.length > 0 && !line.stacks-choices: HorizontalLayout {
+                x: line.song-width;
+                y: 10px;
+                width: line.text-width;
+                height: Theme.control;
+                alignment: start;
+                spacing: 6px;
+                for choice[option] in finding.choices: ChoiceButton { choice: choice; clicked => { Checkup.choose(index, option); } }
+            }
+            if line.stacks-choices: VerticalLayout {
+                x: line.song-width;
+                y: 10px;
+                width: line.text-width;
+                spacing: 4px;
+                for choice[option] in finding.choices: HorizontalLayout {
+                    alignment: start;
+                    ChoiceButton { choice: choice; clicked => { Checkup.choose(index, option); } }
+                }
+            }
+            HorizontalLayout {
+                x: parent.width - line.buttons;
+                y: 0;
+                width: line.buttons - Theme.inset;
+                height: Theme.tall-row;
+                cross-axis-alignment: center;
+                alignment: end;
+                spacing: act.visible ? 6px : 0px;
+                approve := TextButton { visible: finding.approval != ""; quiet: true; text: finding.approval; clicked => { Checkup.approve(index); } }
+                act := TextButton { visible: finding.action != ""; width: self.visible ? self.min-width : 0px; enabled: Maintenance.busy == ""; text: finding.action; clicked => { Checkup.act(index); } }
+            }
+        }
+    }
+    if root.on-problems && Checkup.rows.length == 0: Empty { text: "Everything is in order"; }
+    if !root.on-problems && Checkup.ignored.length == 0: Empty { text: "Nothing ignored"; }
+}

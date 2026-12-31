@@ -1,0 +1,102 @@
+.equalizer {
+  display: flex;
+  flex-direction: column;
+  min-height: 340px;
+  background: var(--pane);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--inset);
+  height: 60px;
+  padding: 0 var(--inset);
+}
+
+.head p {
+  color: var(--muted);
+}
+
+.area {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+}
+
+.area svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.grid,
+.middle,
+.curve {
+  fill: none;
+  stroke: var(--line);
+  vector-effect: non-scaling-stroke;
+}
+
+.middle {
+  stroke: #ffffff2e;
+}
+
+.curve {
+  stroke: var(--record);
+  stroke-width: 2;
+}
+
+.fill {
+  fill: var(--record);
+  opacity: 0.2;
+}
+
+.point {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -18px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.point::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--record);
+}
+
+.point:active {
+  cursor: grabbing;
+}
+
+.point:hover::after,
+.point:active::after {
+  outline: 2px solid var(--record);
+  outline-offset: 3px;
+}
+
+.mark {
+  position: absolute;
+  bottom: 6px;
+  color: var(--faint);
+  font-size: var(--small);
+  transform: translateX(6px);
+  pointer-events: none;
+}
+
+@container window (width < 720px) {
+  .head p {
+    display: none;
+  }
+
+  .mark:nth-of-type(odd) {
+    display: none;
+  }
+}

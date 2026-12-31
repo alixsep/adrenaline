@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.alixsep.adrenaline</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>Adrenaline</name>
+  <summary>Play your music and keep the collection in order</summary>
+  <description>
+    <p>A native music player for people who keep their music as files. It never changes one without being asked.</p>
+    <ul>
+      <li>Plays MP3, FLAC, AAC, ALAC, Vorbis, Opus, WAV and AIFF without gaps</li>
+      <li>Browses by song, album, artist, genre and folder, with smart playlists and synced lyrics</li>
+      <li>Finds missing details, duplicates and names spelled in two ways</li>
+      <li>Edits every tag of one or many songs, and can undo every change to a file</li>
+      <li>Shapes the sound with a parametric equalizer, ReplayGain, slowed + reverb and nightcore</li>
+    </ul>
+  </description>
+  <screenshots>
+    <screenshot type="default">
+      <caption>An open album, the playing song and what comes up next</caption>
+      <image>https://raw.githubusercontent.com/alixsep/adrenaline/main/docs/album.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>Checkup finds missing details, duplicates and wrong names</caption>
+      <image>https://raw.githubusercontent.com/alixsep/adrenaline/main/docs/checkup.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>Lyrics that follow the song</caption>
+      <image>https://raw.githubusercontent.com/alixsep/adrenaline/main/docs/lyrics.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>The parametric equalizer</caption>
+      <image>https://raw.githubusercontent.com/alixsep/adrenaline/main/docs/equalizer.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>The large player</caption>
+      <image>https://raw.githubusercontent.com/alixsep/adrenaline/main/docs/large.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>What you listened to, and when</caption>
+      <image>https://raw.githubusercontent.com/alixsep/adrenaline/main/docs/statistics.webp</image>
+    </screenshot>
+  </screenshots>
+  <keywords>
+    <keyword>music</keyword>
+    <keyword>flac</keyword>
+    <keyword>mp3</keyword>
+    <keyword>lyrics</keyword>
+    <keyword>equalizer</keyword>
+    <keyword>tag editor</keyword>
+    <keyword>duplicates</keyword>
+  </keywords>
+  <launchable type="desktop-id">adrenaline.desktop</launchable>
+  <provides>
+    <binary>adrenaline</binary>
+  </provides>
+  <developer id="io.github.alixsep">
+    <name>Alixsep</name>
+  </developer>
+  <url type="homepage">https://github.com/alixsep/adrenaline</url>
+  <url type="bugtracker">https://github.com/alixsep/adrenaline/issues</url>
+  <url type="donation">https://alixsep.com</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-31"/>
+  </releases>
+</component>

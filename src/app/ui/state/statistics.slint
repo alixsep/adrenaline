@@ -1,0 +1,47 @@
+export struct Figure { label: string, value: string, note: string }
+
+export struct StatisticsBar { label: string, level: float, note: string }
+
+export struct ShareOfSongs { label: string, level: float, count: string }
+
+export struct Leader {
+    title: string,
+    subtitle: string,
+    plays: string,
+    time: string,
+    level: float,
+    has-cover: bool,
+    cover: image,
+}
+
+export global Statistics {
+    in-out property <int> period: 1;
+    callback choose-period(int);
+    callback opened;
+    in property <string> since;
+    in property <[Figure]> figures;
+    in property <[StatisticsBar]> timeline;
+    in property <string> top;
+    in property <string> middle;
+    in property <string> busiest;
+    in property <[string]> weekdays;
+    in property <[StatisticsBar]> hours;
+    in property <string> busiest-hour;
+    in property <[Leader]> songs;
+    in property <[Leader]> artists;
+    in property <[Leader]> albums;
+    in property <[Leader]> genres;
+    callback play-song(int);
+    callback open-artist(int);
+    callback open-album(int);
+    callback open-genre(int);
+    in property <[Figure]> collection;
+    in property <bool> has-growth;
+    in property <[StatisticsBar]> growth;
+    in property <string> growth-top;
+    in property <string> growth-middle;
+    in property <string> growth-note;
+    in property <[ShareOfSongs]> decades;
+    in property <[ShareOfSongs]> formats;
+    in property <[ShareOfSongs]> qualities;
+}

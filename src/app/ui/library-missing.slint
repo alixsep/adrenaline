@@ -1,0 +1,36 @@
+import { Theme } from "theme.slint";
+import { TextButton } from "widgets.slint";
+
+export component LibraryMissing inherits Window {
+    in property <string> folder;
+    in property <string> reason;
+    /// The library belongs to a newer version, so this one has to catch up.
+    in property <bool> needs-update;
+    in property <bool> updating;
+    in-out property <string> problem;
+    callback update;
+    callback try-again;
+    callback use-own;
+
+    title: "Adrenaline";
+    preferred-width: 560px;
+    background: Theme.background;
+    default-font-family: "Adrenaline Text";
+    default-font-size: Theme.text-size;
+
+    VerticalLayout {
+        padding: 2 * Theme.inset;
+        spacing: Theme.inset;
+        Text { text: "Your shared library could not be opened"; color: Theme.text; font-weight: 700; wrap: word-wrap; }
+        Text { text: root.folder + ": " + root.reason + "."; color: Theme.muted; wrap: word-wrap; }
+        if root.needs-update: Text { text: root.problem != "" ? root.problem : "A newer Adrenaline on another computer has already opened it. Update this one to go on."; color: Theme.muted; wrap: word-wrap; }
+        if !root.needs-update: Text { text: "Its drive or network may not be connected yet. You also have a library of your own here, without your latest plays and playlists."; color: Theme.muted; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            TextButton { text: "Use my own"; enabled: !root.updating; clicked => { root.use-own(); } }
+            if root.needs-update: TextButton { text: root.updating ? "Updating" : "Update and restart"; primary: true; enabled: !root.updating; clicked => { root.update(); } }
+            if !root.needs-update: TextButton { text: "Try again"; primary: true; clicked => { root.try-again(); } }
+        }
+    }
+}

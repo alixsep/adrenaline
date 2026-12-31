@@ -1,0 +1,52 @@
+.button {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  border-radius: var(--control-radius);
+}
+
+.quiet > svg {
+  opacity: 0.55;
+}
+
+.button:active > svg {
+  opacity: 0.6;
+}
+
+.hint,
+.last {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  visibility: hidden;
+}
+
+.hint {
+  left: 50%;
+  translate: -50%;
+}
+
+.last {
+  right: 0;
+}
+
+@media (hover: hover) {
+  .button:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+
+  .button:hover:not(:active) > .hint,
+  .button:hover:not(:active) > .last {
+    visibility: visible;
+    transition: visibility 0s 0.5s;
+  }
+}
+
+@container window (width < 720px) {
+  .hint {
+    display: none;
+  }
+}

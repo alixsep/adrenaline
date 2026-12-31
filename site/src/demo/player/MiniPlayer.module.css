@@ -1,0 +1,303 @@
+.box {
+  container: player / size;
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+  background: var(--record);
+  color: var(--ink);
+}
+
+/* A bar, unless its shape asks for something else. The rules are those of the app's mini player. */
+.faces {
+  --play-width: 48px;
+  --play-height: 36px;
+  --cover-width: min(100cqh, 100cqw - 190px, 33cqw);
+  --cover-height: 100cqh;
+  --face-left: var(--cover-width);
+  --face-top: 0px;
+  --face-width: calc(100cqw - var(--face-left));
+  --face-height: 100cqh;
+  --buttons: 0px;
+  --letter: clamp(20px, min(var(--face-height) * 0.19, var(--face-width) * 0.13), 40px);
+  --artist-top: calc(6px + var(--letter) * 1.2);
+  --controls-top: calc(var(--artist-top) + 20px);
+}
+
+.faces > * {
+  position: absolute;
+}
+
+.cover {
+  top: 0;
+  left: 0;
+  width: var(--cover-width);
+  height: var(--cover-height);
+  object-fit: cover;
+}
+
+.names {
+  top: calc(var(--face-top) + 6px);
+  left: calc(var(--face-left) + 12px);
+  width: calc(var(--face-width) - 24px);
+}
+
+.title,
+.artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  max-width: calc(100% - var(--buttons));
+  font: 800 var(--letter) / 1.2 var(--display);
+}
+
+.artist {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.transport {
+  top: calc(var(--face-top) + var(--controls-top));
+  left: var(--face-left);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: var(--face-width);
+  height: 36px;
+  padding: 0 6px;
+}
+
+.waveform {
+  top: calc(var(--face-top) + var(--controls-top) + 40px);
+  left: var(--face-left);
+  width: var(--face-width);
+  height: calc(var(--face-height) - var(--controls-top) - 40px);
+}
+
+.progress {
+  display: none;
+  bottom: calc(100cqh - var(--face-top) - var(--face-height));
+  left: var(--face-left);
+  width: var(--face-width);
+  height: 3px;
+  background: rgb(12 12 13 / 0.22);
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform-origin: left;
+}
+
+.next {
+  display: none;
+  top: calc(var(--face-top) + var(--face-height));
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow-y: auto;
+  background: var(--pane);
+  color: var(--text);
+  scrollbar-width: thin;
+  scrollbar-color: var(--raised) transparent;
+}
+
+.next button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 47px;
+  line-height: 18px;
+}
+
+.next span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.next small {
+  display: block;
+  color: var(--faint);
+  font-size: var(--small);
+}
+
+/* Without room of their own, they come over the cover while the pointer is there. */
+.buttons {
+  top: 0;
+  right: calc(100cqw - var(--cover-width));
+  display: flex;
+  background: rgb(0 0 0 / 0.63);
+  color: var(--text);
+  opacity: 0;
+}
+
+.box:hover .buttons,
+.buttons:focus-within {
+  opacity: 1;
+}
+
+@container player (width >= 410px) {
+  .faces {
+    --buttons: 100px;
+  }
+
+  .transport {
+    justify-content: flex-start;
+  }
+
+  .buttons {
+    top: 4px;
+    right: 4px;
+    background: none;
+    color: inherit;
+    opacity: 1;
+  }
+}
+
+@container player (width >= 300px) and (height < 124px) {
+  .waveform {
+    display: none;
+  }
+
+  .progress {
+    display: block;
+  }
+}
+
+@container player (width >= 300px) and (aspect-ratio < 2.4) {
+  .faces {
+    --face-height: clamp(136px, 30cqw, 300px);
+    --cover-width: min(var(--face-height), 100cqw - 190px);
+    --cover-height: var(--face-height);
+  }
+
+  .next {
+    display: block;
+  }
+}
+
+@container player (height < 100px) {
+  .faces {
+    --cover-width: min(100cqh, 100cqw - 128px);
+    --letter: 20px;
+  }
+
+  .names {
+    top: calc(50cqh - 23px);
+    width: calc(var(--face-width) - var(--buttons) - 156px);
+  }
+
+  .artist {
+    font-size: var(--small);
+    line-height: 18px;
+  }
+
+  .transport {
+    top: calc(50cqh - 18px);
+    right: calc(var(--buttons) + 8px);
+    left: auto;
+    width: auto;
+    padding: 0;
+  }
+
+  .waveform {
+    display: none;
+  }
+
+  .progress {
+    display: block;
+  }
+}
+
+@container player (width < 300px) and (height < 100px) {
+  .names {
+    display: none;
+  }
+
+  .transport {
+    right: calc((var(--face-width) - 116px) / 2);
+  }
+}
+
+@container player (width < 300px) and (height >= 100px) {
+  .faces {
+    --face-height: 98px;
+    --cover-width: 100cqw;
+    --cover-height: calc(100cqh - var(--face-height));
+    --face-left: 0px;
+    --face-top: var(--cover-height);
+  }
+
+  .waveform {
+    display: none;
+  }
+
+  .progress {
+    display: block;
+  }
+}
+
+@container player (width < 300px) and (100px <= height < 220px) {
+  .faces {
+    --face-height: 78px;
+    --controls-top: calc(6px + var(--letter) * 1.2);
+  }
+
+  .artist {
+    display: none;
+  }
+}
+
+@container player (width < 300px) and (100px <= height < 180px) {
+  .faces {
+    --face-height: 54px;
+    --controls-top: 4px;
+  }
+
+  .names {
+    display: none;
+  }
+}
+
+@container player (width < 300px) and (height >= 270px) {
+  .faces {
+    --face-height: 142px;
+    --cover-height: min(100cqw, 50cqh);
+  }
+
+  .waveform {
+    display: block;
+  }
+
+  .progress {
+    display: none;
+  }
+
+  .next {
+    display: block;
+  }
+}
+
+.gone {
+  width: 100%;
+  height: 100%;
+  border: 1px dashed var(--raised);
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (hover: hover) {
+  .next button:hover {
+    background: var(--hover);
+  }
+
+  .gone:hover {
+    color: var(--text);
+  }
+}

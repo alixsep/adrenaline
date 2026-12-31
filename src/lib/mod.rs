@@ -1,0 +1,15 @@
+pub mod checkup;
+pub mod clock;
+pub mod domain;
+pub mod editing;
+pub mod files;
+pub mod library;
+pub mod listenbrainz;
+pub mod lyrics;
+pub mod online;
+pub mod playback;
+pub mod playlists;
+pub mod releases;
+pub mod settings;
+pub mod sharing;
+pub mod statistics;

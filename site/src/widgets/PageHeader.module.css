@@ -1,0 +1,21 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--header);
+  padding: 0 var(--inset);
+}
+
+.header > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font: 800 34px/40px var(--display);
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: var(--small);
+}

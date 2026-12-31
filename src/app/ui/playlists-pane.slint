@@ -1,0 +1,148 @@
+import { ListView } from "scrolling.slint";
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, IconButton, SolidButton, Surface, TextLine, Title } from "widgets.slint";
+import { Drag, DragSource, Page, Playlists, Shell, Songs, Updates } from "state.slint";
+
+component FoldRow inherits Rectangle {
+    private property <string> label: Playlists.shows-all ? "Fewer" : "More";
+    height: Theme.line-row + 12px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { Playlists.toggle-all(); }
+    Rectangle {
+        y: 0;
+        height: Theme.line-row;
+        background: touch.has-hover ? Theme.hover : transparent;
+        Icon { x: Theme.inset; commands: Playlists.shows-all ? Icons.fold : Icons.unfold; size: 16px; tint: Theme.faint; }
+        Text { x: 38px; height: 100%; text: root.label; color: Theme.faint; vertical-alignment: center; }
+        touch := TouchArea { mouse-cursor: pointer; clicked => { Playlists.toggle-all(); } }
+    }
+}
+
+export component PlaylistsPane inherits Surface {
+    private property <int> open: Playlists.open;
+    changed open => { list.ensure-row-visible(root.open, ScrollBehavior.smooth); }
+
+    Title { text: "Playlists"; }
+    IconButton {
+        x: parent.width - Theme.inset - 23px;
+        y: 4px;
+        icon: Icons.add;
+        glyph: 16px;
+        label: "Add a playlist";
+        clicked => { Playlists.add-menu(self.absolute-position.x, self.absolute-position.y + self.height); }
+    }
+    list := ListView {
+        x: 0;
+        y: Theme.heading;
+        width: 100%;
+        height: parent.height - 72px - (new-zone.visible ? 50px : 0px);
+        for playlist[index] in Playlists.rows: VerticalLayout {
+            row := Rectangle {
+                property <bool> opened: Shell.page == Page.playlist && Playlists.open == index;
+                property <bool> over: !playlist.smart && Drag.y < list.absolute-position.y + list.height && Drag.covers(self.absolute-position.x, self.absolute-position.y, self.width, self.height);
+                changed over => {
+                    if (self.over) { Drag.playlist = index; } else if (Drag.playlist == index) { Drag.playlist = -1; }
+                }
+                height: Theme.line-row;
+                background: over ? Theme.record : opened ? Theme.raised : touch.has-hover && !Drag.active ? Theme.hover : transparent;
+                opacity: Drag.active && playlist.smart ? 0.35 : 1;
+                accessible-role: list-item;
+                accessible-label: playlist.name;
+                accessible-item-selected: row.opened;
+                accessible-action-default => { Playlists.select(index); }
+
+                touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Playlists.select(index); }
+                    double-clicked => { if (!playlist.builtin) { Playlists.renaming = index; } }
+                    pointer-event(event) => {
+                        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                            Playlists.menu(index, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                        }
+                    }
+                }
+                if row.opened: Rectangle { x: 0; width: 3px; background: Theme.record; }
+                Icon {
+                    x: Theme.inset;
+                    commands: playlist.icon;
+                    size: 16px;
+                    tint: row.over ? Theme.ink : row.opened ? Theme.record : Theme.faint;
+                }
+                if Playlists.renaming != index: Text {
+                    x: 38px;
+                    width: parent.width - 84px;
+                    height: 100%;
+                    text: playlist.name;
+                    color: row.over ? Theme.ink : row.opened ? Theme.text : Theme.muted;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+                if Playlists.renaming == index: Rectangle {
+                    x: 34px;
+                    width: parent.width - 42px;
+                    height: 26px;
+                    background: Theme.background;
+                    border-radius: Theme.control-radius;
+                    clip: true;
+                    TextLine {
+                        x: 5px;
+                        width: parent.width - 10px;
+                        text: playlist.name;
+                        accessible-label: "Playlist name";
+                        changed has-focus => { if (!self.has-focus && Playlists.renaming == index) { Playlists.rename(index, self.text); } }
+                        init => { self.focus(); self.select-all(); }
+                        accepted => { Playlists.rename(index, self.text); }
+                        key-pressed(event) => {
+                            if (event.text == Key.Escape) { Playlists.rename(index, playlist.name); return accept; }
+                            return reject;
+                        }
+                    }
+                }
+                if Playlists.renaming != index: Text {
+                    x: parent.width - 56px;
+                    width: 42px;
+                    height: 100%;
+                    text: playlist.count;
+                    color: row.over ? Theme.ink : Theme.faint;
+                    font-size: Theme.small;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+            }
+            if index + 1 == Playlists.built-in-rows: FoldRow { }
+        }
+    }
+    if Playlists.rows.length == Playlists.built-in-rows && !Drag.active: Text {
+        visible: self.y + self.height <= parent.height - Theme.line-row;
+        x: Theme.inset;
+        y: Theme.heading + (Playlists.built-in-rows + 1) * Theme.line-row + 24px;
+        width: parent.width - 28px;
+        text: "Drag songs or albums here to start a playlist of your own.";
+        color: Theme.faint;
+        wrap: word-wrap;
+    }
+    new-zone := Rectangle {
+        y: parent.height - 82px;
+        height: 50px;
+        visible: Drag.active && Drag.source != DragSource.queue;
+        private property <bool> over: self.visible && Drag.covers(self.absolute-position.x, self.absolute-position.y, self.width, self.height);
+        changed over => {
+            Drag.new-playlist = self.over;
+        }
+        background: over ? Theme.record : Theme.raised;
+        Text { text: "Drop for a new playlist"; color: new-zone.over ? Theme.ink : Theme.text; font-weight: 700; }
+    }
+    if Updates.version != "" && !Drag.active: Rectangle {
+        x: 8px;
+        y: parent.height - Theme.line-row - self.height - 4px;
+        width: parent.width - 16px;
+        height: 76px;
+        background: Theme.record;
+        border-radius: Theme.control-radius;
+        Text { x: 10px; y: 10px; width: parent.width - 20px; text: "Adrenaline " + Updates.version + (Updates.can-install ? " is ready" : " is out"); color: Theme.ink; font-weight: 700; overflow: elide; }
+        SolidButton { x: 10px; y: 36px; width: parent.width - 20px; text: !Updates.can-install ? "Open the page" : Updates.installing ? "Updating" : "Update and restart"; tint: Theme.record; clicked => { Updates.install(); } }
+    }
+    Text { x: Theme.inset; y: parent.height - Theme.line-row; width: parent.width - 2 * Theme.inset; height: Theme.line-row; text: Songs.summary; color: Theme.faint; font-size: Theme.small; overflow: elide; vertical-alignment: center; }
+}

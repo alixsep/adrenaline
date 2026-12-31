@@ -1,0 +1,19 @@
+import { Theme } from "theme.slint";
+import { TextButton } from "widgets.slint";
+import { PageHeader } from "page-header.slint";
+import { Empty, Records } from "records.slint";
+import { Changes, Maintenance, Page, Preferences, SettingsSection, Shell } from "state.slint";
+
+/// Everything that happened to the song files, and the one place to undo it later.
+export component ChangesPage inherits Rectangle {
+    init => { Changes.opened(); }
+
+    PageHeader {
+        y: 0;
+        title: "Changes to your files";
+        subtitle: Maintenance.busy != "" ? Maintenance.busy : Changes.summary;
+        TextButton { text: "Limits"; clicked => { Preferences.section = SettingsSection.library; Shell.toggle(Page.settings); } }
+    }
+    Records { x: 0; y: Theme.header; width: 100%; height: parent.height - self.y; place: "changes"; rows: Changes.rows; chosen(row) => { Changes.undo(row); } }
+    if Changes.rows.length == 0: Empty { text: "Nothing to undo"; }
+}

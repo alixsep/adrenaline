@@ -1,0 +1,67 @@
+import { ListView } from "scrolling.slint";
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Cover, IconButton, Surface, Title } from "widgets.slint";
+import { Drag, DragSource, Queue } from "state.slint";
+
+export component QueuePane inherits Surface {
+    private property <length> row-height: Theme.queue-row;
+    private property <length> pressed-y;
+
+    title := Title { text: "Up next"; }
+    Text { x: title.x + title.preferred-width + 10px; y: 1px; width: parent.width - self.x - 80px; height: Theme.heading; text: Queue.summary; color: Theme.faint; font-size: Theme.small; vertical-alignment: center; overflow: elide; }
+    if Queue.rows.length > 0: IconButton { x: parent.width - Theme.inset - 55px; y: 4px; glyph: 16px; icon: Icons.playlist; label: "Keep as playlist"; clicked => { Queue.save(); } }
+    if Queue.rows.length > 0: IconButton { x: parent.width - Theme.inset - 23px; y: 4px; glyph: 16px; icon: Icons.trash; label: "Clear up next"; clicked => { Queue.clear(); } }
+
+    list := ListView {
+        x: 0;
+        y: Theme.heading;
+        width: 100%;
+        height: parent.height - Theme.heading;
+        for song[index] in Queue.rows: row := Rectangle {
+            property <bool> hovered: touch.has-hover || remove.has-hover;
+            height: root.row-height;
+            accessible-role: list-item;
+            accessible-label: song.title + ", " + song.artist;
+            accessible-action-default => { Queue.play(index); }
+            background: hovered && !Drag.active ? Theme.hover : transparent;
+            touch := TouchArea {
+                pointer-event(event) => {
+                    if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) { root.pressed-y = self.mouse-y; }
+                    if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) { Drag.finish(); }
+                    if (event.kind == PointerEventKind.cancel) { Drag.active = false; }
+                }
+                moved => {
+                    if (self.pressed) {
+                        if (!Drag.active && abs(self.mouse-y - root.pressed-y) > 6px) { Drag.start(DragSource.queue, index); }
+                        Drag.x = self.absolute-position.x + self.mouse-x;
+                        Drag.y = self.absolute-position.y + self.mouse-y;
+                    }
+                }
+                double-clicked => { Queue.play(index); }
+            }
+            Cover { x: 0; width: root.row-height; height: root.row-height; source: song.cover; present: song.has-cover; }
+            Text { x: root.row-height + 12px; y: 4px; width: parent.width - root.row-height - 62px; text: song.title; color: Theme.text; overflow: elide; }
+            Text { x: root.row-height + 12px; y: 22px; width: parent.width - root.row-height - 62px; text: song.artist; color: Theme.faint; font-size: Theme.small; overflow: elide; }
+            if !row.hovered: Text { x: parent.width - Theme.inset - 40px; width: 40px; height: 100%; text: song.duration; color: Theme.faint; font-size: Theme.small; horizontal-alignment: right; vertical-alignment: center; }
+            remove := IconButton { x: parent.width - Theme.inset - 23px; visible: row.hovered && !Drag.active; glyph: 14px; icon: Icons.close; label: "Remove from up next"; clicked => { Queue.remove(index); } }
+        }
+    }
+    zone := Rectangle {
+        x: 0;
+        y: Theme.heading;
+        width: 100%;
+        height: parent.height - Theme.heading;
+        private property <bool> over: Drag.covers(self.absolute-position.x, self.absolute-position.y, self.width, self.height);
+        private property <int> target: !over ? -1 : Math.clamp(Math.round((Drag.y - self.absolute-position.y - list.content-y) / root.row-height), 0, Queue.rows.length);
+        changed target => { Drag.queue = self.target; }
+        if self.target >= 0: Rectangle { x: 0; y: zone.target * root.row-height + list.content-y - 1px; width: 100%; height: 3px; background: Theme.record; }
+    }
+    if Queue.rows.length == 0: Text {
+        width: parent.width - 48px;
+        text: "Drop here to play next";
+        color: Theme.muted;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}

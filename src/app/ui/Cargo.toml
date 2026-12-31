@@ -1,0 +1,15 @@
+[package]
+name = "adrenaline-ui"
+version = "1.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+slint = { workspace = true }
+
+[build-dependencies]
+slint-build = "1.19.1"

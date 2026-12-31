@@ -1,0 +1,185 @@
+import { Theme } from "theme.slint";
+import { Surface } from "widgets.slint";
+import { DeckBar } from "deck.slint";
+import { MiniPlayer } from "mini-player.slint";
+import { Strip } from "strip.slint";
+import { PlaylistsPane } from "playlists-pane.slint";
+import { QueuePane } from "queue-pane.slint";
+import { AlbumsPage } from "albums-page.slint";
+import { IndexPage, PlaylistPage, SongsPage } from "collection-page.slint";
+import { InboxPage } from "inbox-page.slint";
+import { EditorPage } from "editor-page.slint";
+import { CheckupPage } from "checkup-page.slint";
+import { ChangesPage } from "changes-page.slint";
+import { SettingsPage } from "settings-page.slint";
+import { StatisticsPage } from "statistics-page.slint";
+import { LyricsPage } from "lyrics-page.slint";
+import { GuideOverlay } from "guide.slint";
+import { MenuOverlay } from "menu.slint";
+import { ShareOverlay } from "share-panel.slint";
+import { EffectsOverlay } from "effects-panel.slint";
+import { DragGhost, HintLayer, LostFolderOverlay, Notice, QuestionOverlay, ResizeEdges, UpdateOverlay } from "overlays.slint";
+import { Deck, Drag, Editor, Effects, Equalizer, Groups, Guide, Hint, Inbox, Menu, Page, Playlists, Preferences, Question, Queue, SettingsSection, Share, Shell, Songs, Updates } from "state.slint";
+
+export * from "state.slint";
+export { Icons } from "icons.slint";
+export { Theme }
+export { LibraryMissing } from "library-missing.slint";
+
+export component App inherits Window {
+    title: Deck.has-song ? Deck.title + " · " + Deck.artist : "Adrenaline";
+    // The desktop still applies these while a maximized window shrinks to the mini player, which would push it aside.
+    private property <bool> may-be-small: Shell.mini || Shell.maximized;
+    min-width: may-be-small ? 128px : 920px;
+    min-height: may-be-small ? 64px : 520px;
+    no-frame: true;
+    background: Theme.background;
+    default-font-family: "Adrenaline Text";
+    default-font-size: Theme.text-size;
+
+    private property <float> scale: 1px / 1phx;
+    changed scale => { Shell.scale-changed(); }
+
+    private property <color> record: Theme.chosen-record;
+    animate record { duration: 160ms; easing: ease-out; }
+    changed record => { Theme.record = self.record; }
+
+    private property <bool> shows-library: !Shell.mini && !Shell.deck-open;
+    changed shows-library => { if (self.shows-library) { Queue.covers-resized(Theme.queue-row / 1px); } }
+
+    private property <bool> shows-queue: Shell.queue-open && Queue.rows.length > 0 && ((Shell.page != Page.settings && Shell.page != Page.editor && Shell.page != Page.statistics && Shell.page != Page.changes) || self.width > 1240px);
+
+    private property <bool> shows-update: Updates.open && !Shell.mini && !Guide.open && !Question.open && !Menu.open && !Share.open && !Drag.active;
+
+    callback undo;
+    public function focus-keys() { keys.focus(); }
+
+    forward-focus: keys;
+    pointer := TouchArea {
+        keys := FocusScope {
+            capture-key-pressed(event) => { Hint.dismiss(); return reject; }
+            key-pressed(event) => {
+                if (Guide.open && !Shell.mini && !Shell.deck-open) {
+                    if (event.text == Key.Return || event.text == Key.RightArrow) { Guide.next(); }
+                    else if (event.text == Key.LeftArrow) { Guide.back(); }
+                    else if (event.text == Key.Escape) { Guide.open = false; }
+                    return accept;
+                }
+                if (Question.open && !Shell.mini) {
+                    if (event.text == Key.Escape) { Question.open = false; }
+                    else if (event.text == Key.Return && !event.repeat) { Question.agree(); }
+                    return accept;
+                }
+                if (root.shows-update) {
+                    if (event.text == Key.Escape && !Updates.installing) { Updates.open = false; }
+                    else if (event.text == Key.Return && !event.repeat && Updates.takes-keys) { Updates.install(); }
+                    return accept;
+                }
+                if (event.text == Key.Escape) {
+                    if (Shell.mini) { Shell.toggle-mini(); return accept; }
+                    if (Menu.open && Menu.branch-open) { Menu.branch-open = false; return accept; }
+                    if (Menu.open) { Menu.open = false; }
+                    else if (Share.open) { Share.open = false; }
+                    else if (Effects.open) { Effects.open = false; }
+                    else if (Drag.active) { Drag.active = false; }
+                    else if (Shell.deck-open) { Shell.deck-open = false; }
+                    else if (Shell.page == Page.editor) { Editor.escape(); }
+                    else if (Shell.covers-library()) { Shell.toggle(Shell.page); }
+                    else if (Songs.search != "") { Songs.search = ""; Songs.search-edited(""); }
+                    else if (Shell.page == Page.albums && Groups.open >= 0) { Groups.toggle(Groups.open); }
+                    keys.focus();
+                    return accept;
+                }
+                if (Menu.open) { Menu.key(event.text); return accept; }
+                if (Share.open) {
+                    if (event.text == Key.Return && !Share.busy) { Share.copy(); }
+                    return accept;
+                }
+                if (Shell.page == Page.editor && !Shell.deck-open) {
+                    if (event.modifiers.control && event.text == "s") { Editor.save(); return accept; }
+                    if (event.modifiers.control && event.text == "z") { return accept; }
+                    if (event.modifiers.control && event.text == "a") { Editor.choose-all(); return accept; }
+                    if (event.text == Key.DownArrow || event.text == Key.UpArrow) { Editor.step(event.text == Key.DownArrow ? 1 : -1); return accept; }
+                }
+                if (event.modifiers.control) {
+                    if (event.text == "m") { Shell.toggle-mini(); return accept; }
+                    if (event.text == Key.RightArrow) { Deck.next(); return accept; }
+                    if (event.text == Key.LeftArrow) { Deck.previous(); return accept; }
+                    if (Shell.mini) { return reject; }
+                    if (event.text == "j") { Deck.show-song(); return accept; }
+                    if (event.text == "l" && Shell.deck-open) { Shell.prefers-words = !Shell.prefers-words; return accept; }
+                    if (Shell.deck-open) { return reject; }
+                    if (event.text == ",") { Shell.toggle(Page.settings); return accept; }
+                    if (event.text == "i") { Shell.toggle(Page.statistics); return accept; }
+                    if (event.text == "h") { Shell.toggle(Page.changes); return accept; }
+                    if (event.text == "l" && Deck.has-song) { Shell.toggle(Page.lyrics); return accept; }
+                    if (event.text == "f") { strip.focus-search(); return accept; }
+                    if (event.text == "e" && Shell.lists-songs()) { Songs.edit(); return accept; }
+                    if (event.text == "z") { root.undo(); return accept; }
+                    if (event.text == "v" && Shell.page == Page.inbox) {
+                        clipboard.text = "";
+                        clipboard.paste();
+                        Inbox.paste(clipboard.text);
+                        return accept;
+                    }
+                }
+                if (event.text == " ") { Deck.toggle(); return accept; }
+                if (Shell.mini || Shell.deck-open) { return reject; }
+                if (event.text == Key.Delete && Shell.page == Page.settings && Preferences.section == SettingsSection.equalizer && Equalizer.selected >= 0) { Equalizer.remove(Equalizer.selected); return accept; }
+                if (!Shell.lists-songs()) { return reject; }
+                Songs.key(event.text, event.modifiers.shift, event.modifiers.control);
+                return accept;
+            }
+            if Shell.loads-every-font: Text { text: "あ漢한ا😀"; opacity: 0; }
+            clipboard := TextInput { visible: false; single-line: false; width: 0px; height: 0px; }
+            VerticalLayout {
+                x: 0;
+                y: 0;
+                width: Shell.mini ? 920px : parent.width;
+                height: Shell.mini ? 520px : parent.height;
+                visible: root.shows-library;
+                Rectangle { height: Theme.deck; }
+                strip := Strip { search-left => { keys.focus(); } }
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    PlaylistsPane { width: 212px; }
+                    Surface {
+                        background: Theme.background;
+                        horizontal-stretch: 1;
+                        if Shell.page == Page.songs: SongsPage { }
+                        if Shell.page == Page.albums: AlbumsPage { }
+                        if Shell.page == Page.artists || Shell.page == Page.genres || Shell.page == Page.folders: IndexPage { }
+                        if Shell.page == Page.playlist: PlaylistPage { }
+                        if Shell.page == Page.inbox: InboxPage { }
+                        if Shell.page == Page.checkup: CheckupPage { }
+                        if Shell.page == Page.changes: ChangesPage { }
+                        if Shell.page == Page.settings: SettingsPage { }
+                        if Shell.page == Page.statistics: StatisticsPage { }
+                        if Shell.page == Page.lyrics: LyricsPage { }
+                        if Shell.page == Page.editor: EditorPage { }
+                    }
+                    if root.shows-queue: QueuePane { width: 288px; }
+                }
+            }
+            if Guide.open && root.shows-library: GuideOverlay { y: Theme.deck; height: parent.height - self.y; }
+            if !Shell.mini: DeckBar { y: 0; window-height: root.height; grown: Shell.deck-open; }
+            if Shell.mini: MiniPlayer { width: 100%; height: 100%; }
+            if Drag.active && !Shell.mini && !(Shell.queue-open && Queue.rows.length > 0): QueuePane {
+                x: parent.width - self.width;
+                y: Theme.deck + Theme.strip;
+                width: 288px;
+                height: parent.height - self.y;
+            }
+            if Preferences.lost-folder >= 0 && !Preferences.looks-later && !Guide.open && !Shell.mini: LostFolderOverlay { }
+            if Shell.notice != "" && !Shell.mini: Notice { y: parent.height - self.height - 16px; }
+            if Drag.active: DragGhost { }
+            if Menu.open && !Shell.mini: MenuOverlay { }
+            if Share.open && !Shell.mini: ShareOverlay { }
+            if Effects.open && !Shell.mini: EffectsOverlay { }
+            if root.shows-update: UpdateOverlay { }
+            if Question.open && !Shell.mini: QuestionOverlay { }
+            HintLayer { has-pointer: pointer.has-hover; pointer-x: pointer.mouse-x; pointer-y: pointer.mouse-y; }
+            if !Shell.maximized: ResizeEdges { }
+        }
+    }
+}

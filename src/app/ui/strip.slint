@@ -1,0 +1,89 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { IconButton, SearchField, TextButton } from "widgets.slint";
+import { Deck, Editor, Groups, Inbox, Page, Queue, Shell, Songs, Checkup } from "state.slint";
+
+component Tab inherits Rectangle {
+    in property <string> text;
+    in property <string> badge;
+    in property <Page> page;
+    private property <bool> selected: Shell.page == root.page;
+
+    width: line.preferred-width;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.open(); }
+
+    line := HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        spacing: 4px;
+        Text {
+            text: root.text;
+            color: root.selected ? Theme.record : touch.has-hover ? Theme.text : Theme.faint;
+            font-family: Theme.display;
+            font-size: 25px;
+            font-weight: 800;
+            vertical-alignment: center;
+        }
+        if root.badge != "": Text { text: root.badge; color: Theme.muted; font-size: 12px; font-weight: 700; y: 9px; height: 14px; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.open(); } }
+    function open() {
+        if (root.page != Page.editor) { Shell.open-page(root.page); }
+        else if (!root.selected) { Shell.toggle(Page.editor); }
+    }
+}
+
+export component Strip inherits Rectangle {
+    callback search-left;
+    public function focus-search() {
+        if (!search.visible) { Shell.open-page(Page.songs); }
+        search.focus-input();
+    }
+
+    height: Theme.strip;
+    background: Theme.pane;
+
+    HorizontalLayout {
+        x: Theme.inset - 9px;
+        alignment: start;
+        Tab { text: "Songs"; page: Page.songs; }
+        Tab { text: "Albums"; page: Page.albums; }
+        Tab { text: "Artists"; page: Page.artists; }
+        Tab { text: "Genres"; page: Page.genres; }
+        Tab { text: "Folders"; page: Page.folders; }
+        Rectangle { width: 17px; Rectangle { width: 2px; height: 18px; background: Theme.line; } }
+        Tab { text: "Inbox"; badge: Inbox.badge; page: Page.inbox; }
+        Tab { text: "Checkup"; badge: Checkup.badge; page: Page.checkup; }
+        if Editor.open: Tab { text: "Editing"; badge: Editor.changed == 0 ? "" : Editor.changed; page: Page.editor; }
+    }
+    HorizontalLayout {
+        x: parent.width - self.width - 8px;
+        width: Math.min(self.preferred-width, parent.width - (Editor.open ? 640px : 540px));
+        height: 100%;
+        alignment: end;
+        cross-axis-alignment: center;
+        spacing: 4px;
+        if Songs.search != "" && Shell.page == Page.songs: TextButton { text: "Keep as playlist"; icon: Icons.smart; clicked => { Songs.save-search(); } }
+        if Shell.page == Page.albums && root.width > 1080px: order := TextButton { text: Groups.order; icon: Icons.sort; quiet: true; clicked => { Groups.choose-order(self.absolute-position.x, self.absolute-position.y + self.height); } }
+        if Shell.page == Page.albums && root.width <= 1080px: IconButton { icon: Icons.sort; label: "Sort by"; clicked => { Groups.choose-order(self.absolute-position.x, self.absolute-position.y + self.height); } }
+        VerticalLayout {
+            alignment: center;
+            search := SearchField {
+                visible: Shell.page != Page.inbox && Shell.page != Page.checkup && !Shell.covers-library();
+                width: !self.visible ? 0px : root.width > 1240px ? 330px : Editor.open || root.width < 1000px ? 160px : 200px;
+                text <=> Songs.search;
+                hint: Shell.page == Page.songs || Shell.page == Page.playlist || Shell.page == Page.albums ? "Search, or try genre:rock year:>2015" : "Search";
+                edited(text) => { Songs.search-edited(text); }
+                left => { root.search-left(); }
+            }
+        }
+        if Deck.has-song: IconButton { icon: Icons.lyrics; active: Shell.page == Page.lyrics; label: Shell.page == Page.lyrics ? "Close lyrics" : "Lyrics"; keys: "Ctrl L"; clicked => { Shell.toggle(Page.lyrics); } }
+        if Queue.rows.length > 0: IconButton { icon: Icons.queue; active: Shell.queue-open; label: Shell.queue-open ? "Hide up next" : "Show up next"; clicked => { Shell.queue-open = !Shell.queue-open; } }
+        IconButton { icon: Icons.history; active: Shell.page == Page.changes; label: Shell.page == Page.changes ? "Close changes" : "Changes to your files"; keys: "Ctrl H"; clicked => { Shell.toggle(Page.changes); } }
+        IconButton { icon: Icons.statistics; active: Shell.page == Page.statistics; label: Shell.page == Page.statistics ? "Close statistics" : "Statistics"; keys: "Ctrl I"; clicked => { Shell.toggle(Page.statistics); } }
+        IconButton { icon: Icons.settings; active: Shell.page == Page.settings; label: Shell.page == Page.settings ? "Close settings" : "Settings"; keys: "Ctrl ,"; clicked => { Shell.toggle(Page.settings); } }
+    }
+}

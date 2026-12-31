@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://alixsep.github.io/adrenaline/sitemap.xml

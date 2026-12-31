@@ -1,0 +1,112 @@
+.songs {
+  --columns: 48px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.6fr) 42px 48px;
+}
+
+.head,
+.row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  padding-right: var(--inset);
+}
+
+.head {
+  height: var(--heading);
+  color: var(--faint);
+  font-size: var(--small);
+}
+
+.row {
+  height: 48px;
+  color: var(--muted);
+}
+
+.row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row > :nth-child(n + 5) {
+  color: var(--faint);
+}
+
+.head > :nth-child(n + 6),
+.row > :nth-child(n + 6) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.row .title {
+  color: var(--text);
+}
+
+.cover {
+  position: relative;
+}
+
+.sign {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(12 12 13 / 0.72);
+  color: var(--text);
+  opacity: 0;
+}
+
+.row[aria-current="true"] {
+  background: color-mix(in srgb, var(--record) 20%, transparent);
+  box-shadow: inset 3px 0 var(--record);
+}
+
+.row[aria-current="true"] .title {
+  color: var(--record);
+  font-weight: 700;
+}
+
+.row:focus-visible .sign {
+  opacity: 1;
+}
+
+.row:focus-visible {
+  outline-offset: -2px;
+}
+
+.none {
+  padding: 120px var(--inset);
+  font: 800 34px var(--display);
+  text-align: center;
+}
+
+@media (hover: hover) {
+  .row:not([aria-current="true"]):hover {
+    background: var(--hover);
+  }
+
+  .row:hover .sign {
+    opacity: 1;
+  }
+}
+
+@container window (width < 1100px) {
+  .songs {
+    --columns: 48px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 48px;
+  }
+
+  .songs :is(.head, .row) > :is(:nth-child(5), :nth-child(6)) {
+    display: none;
+  }
+}
+
+@container window (width < 720px) {
+  .songs {
+    --columns: 48px minmax(0, 1.2fr) minmax(0, 1fr) 40px;
+  }
+
+  .songs :is(.head, .row) > :nth-child(4) {
+    display: none;
+  }
+}

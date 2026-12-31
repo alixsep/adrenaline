@@ -1,0 +1,135 @@
+.panel {
+  padding: 14px 14px 4px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.presets {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.presets button {
+  flex: 1 1 auto;
+  height: var(--control);
+  border-radius: var(--control-radius);
+  background: #ffffff0a;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.presets [aria-pressed="true"] {
+  background: var(--record);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.setting {
+  display: grid;
+  grid-template: 24px 30px / 1fr auto;
+  align-items: center;
+  height: 54px;
+}
+
+.setting > :last-child {
+  grid-column: 1 / -1;
+  height: 30px;
+  color: var(--record);
+}
+
+.shown {
+  color: var(--faint);
+}
+
+.changed {
+  color: var(--record);
+}
+
+.shown,
+.changed {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The two settings, and the line that ties the ends of their sliders together. */
+.linked {
+  position: relative;
+  padding-right: 25px;
+}
+
+.link {
+  position: absolute;
+  top: 50px;
+  right: 0;
+  display: grid;
+  justify-items: end;
+  align-items: center;
+  width: 20px;
+  height: var(--control);
+  color: var(--faint);
+}
+
+.link[aria-pressed="true"] {
+  color: var(--record);
+}
+
+.link > svg {
+  margin-right: -1px;
+}
+
+.link::before,
+.link::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  width: 14px;
+  height: 16px;
+  border: solid var(--record);
+}
+
+.link::before {
+  bottom: calc(100% - 5px);
+  border-width: 1px 1px 0 0;
+}
+
+.link::after {
+  top: calc(100% - 5px);
+  border-width: 0 1px 1px 0;
+}
+
+.hint {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  right: 0;
+  visibility: hidden;
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0 auto;
+  padding: 0 10px;
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .presets [aria-pressed="false"]:hover {
+    background: #ffffff18;
+    color: var(--text);
+  }
+
+  .link:hover,
+  .more:hover {
+    color: var(--text);
+  }
+
+  .link:hover > .hint {
+    visibility: visible;
+    transition: visibility 0s 0.5s;
+  }
+}

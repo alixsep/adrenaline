@@ -1,0 +1,43 @@
+# Everything a release is built with, so that it comes out the same on any computer.
+FROM docker.io/library/ubuntu:22.04 AS linux
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    appstream ca-certificates clang cmake curl desktop-file-utils file g++ libasound2-dev libclang-dev \
+    libfontconfig-dev make pkg-config zsync
+RUN set -eu; \
+    case "$(uname -m)" in \
+        x86_64) nfpm=494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15; nfpm_name=x86_64; \
+            tool=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0; \
+            runtime=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;; \
+        aarch64) nfpm=c8fbda66464c76d0dff238ac6edbca5d818c14b333a10611f7dd9a492b7cefde; nfpm_name=arm64; \
+            tool=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158; \
+            runtime=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;; \
+    esac; \
+    cd /tmp; \
+    get() { curl -fsSL --retry 5 --retry-all-errors -o "$2" "https://github.com/$1"; echo "$3  $2" | sha256sum -c; }; \
+    get "goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_$nfpm_name.tar.gz" nfpm.tar.gz "$nfpm"; \
+    tar -C /usr/local/bin -xzf nfpm.tar.gz nfpm; \
+    get "AppImage/appimagetool/releases/download/1.9.1/appimagetool-$(uname -m).AppImage" /usr/local/bin/appimagetool "$tool"; \
+    chmod +x /usr/local/bin/appimagetool; \
+    get "AppImage/type2-runtime/releases/download/20251108/runtime-$(uname -m)" /opt/appimage-runtime "$runtime"; \
+    rm nfpm.tar.gz
+ENV CARGO_NET_RETRY=10 CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup PATH=/opt/cargo/bin:$PATH
+COPY rust-toolchain.toml /tmp/
+RUN curl -fsSL --retry 5 --retry-all-errors https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none \
+    && cd /tmp && rustup toolchain install
+
+FROM docker.io/library/debian:13-slim AS windows
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    ca-certificates clang cmake curl g++ g++-mingw-w64-x86-64 libclang-dev make nsis pkg-config xz-utils zip
+# The only compiler that builds for Windows on ARM.
+RUN set -eu; \
+    name=llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64; \
+    curl -fsSL --retry 5 --retry-all-errors -o /tmp/tools.tar.xz \
+        "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/$name.tar.xz"; \
+    echo "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be  /tmp/tools.tar.xz" | sha256sum -c; \
+    mkdir /opt/llvm-mingw; \
+    tar -C /opt/llvm-mingw --strip-components 1 -xf /tmp/tools.tar.xz; \
+    rm /tmp/tools.tar.xz
+ENV CARGO_NET_RETRY=10 CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup PATH=/opt/cargo/bin:$PATH
+COPY rust-toolchain.toml /tmp/
+RUN curl -fsSL --retry 5 --retry-all-errors https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none \
+    && cd /tmp && rustup toolchain install && rustup target add x86_64-pc-windows-gnu aarch64-pc-windows-gnullvm

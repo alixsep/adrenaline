@@ -1,0 +1,32 @@
+.poster {
+  position: relative;
+  padding-bottom: clamp(72px, 12vh, 128px);
+  transition: --record 0.8s linear;
+}
+
+.wall {
+  position: absolute;
+  inset: 0 0 clamp(300px, 34vh, 340px);
+}
+
+.content {
+  position: relative;
+  max-width: calc(1360px + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.head {
+  padding: clamp(32px, 7vh, 72px) 0 clamp(32px, 5vh, 56px);
+  color: var(--ink);
+}
+
+.demo {
+  container: window / inline-size;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poster {
+    transition: none;
+  }
+}

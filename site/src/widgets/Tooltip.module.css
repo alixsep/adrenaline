@@ -1,0 +1,19 @@
+.tooltip {
+  display: flex;
+  gap: 8px;
+  width: max-content;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--record);
+  border-radius: var(--control-radius);
+  background: var(--ink);
+  color: var(--record);
+  font: 700 var(--small)/20px "Adrenaline Text", sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.keys {
+  font-weight: 400;
+  opacity: 0.65;
+}

@@ -1,0 +1,49 @@
+import { Theme } from "theme.slint";
+import { ListView } from "scrolling.slint";
+import { TextButton } from "widgets.slint";
+import { Maintenance, RecordRow } from "state.slint";
+
+/// What was decided or done before, each line with the way back.
+export component Records inherits ListView {
+    in property <[RecordRow]> rows;
+    in property <string> action-for-all;
+    callback chosen(int);
+    callback all-chosen(int);
+
+    count: root.rows.length;
+    for record[index] in root.rows: VerticalLayout {
+        if record.heading != "": Rectangle {
+            height: 40px;
+            Text { x: Theme.inset; width: parent.width - 200px; height: 100%; text: record.heading; color: Theme.faint; font-weight: 700; overflow: elide; vertical-alignment: center; }
+            if root.action-for-all != "": TextButton { x: parent.width - self.width - Theme.inset; width: self.preferred-width; text: root.action-for-all; quiet: true; clicked => { root.all-chosen(index); } }
+        }
+        line := Rectangle {
+            private property <length> buttons: 130px;
+            private property <length> title-width: (self.width - buttons) * 0.4;
+            private property <bool> has-subtitle: record.subtitle != "";
+            height: Theme.tall-row;
+            accessible-role: list-item;
+            accessible-label: record.title + ". " + record.note;
+            background: row.has-hover || button.has-hover ? Theme.hover : transparent;
+            row := TouchArea { }
+            Text { x: Theme.inset; y: line.has-subtitle ? 7px : 0px; width: line.title-width - 2 * Theme.inset; height: line.has-subtitle ? 20px : line.height; text: record.title; color: Theme.text; overflow: elide; vertical-alignment: center; }
+            Text { x: Theme.inset; y: 27px; width: line.title-width - 2 * Theme.inset; text: record.subtitle; color: Theme.muted; font-size: Theme.small; overflow: elide; }
+            Text { x: line.title-width; width: parent.width - line.title-width - line.buttons - 14px; height: 100%; text: record.note; color: Theme.faint; overflow: elide; vertical-alignment: center; }
+            HorizontalLayout {
+                x: parent.width - line.buttons;
+                width: line.buttons - Theme.inset;
+                height: 100%;
+                cross-axis-alignment: center;
+                alignment: end;
+                button := TextButton { text: record.action; quiet: true; enabled: Maintenance.busy == ""; clicked => { root.chosen(index); } }
+            }
+        }
+    }
+}
+
+export component Empty inherits Text {
+    color: Theme.text;
+    font-family: Theme.display;
+    font-size: 34px;
+    font-weight: 800;
+}

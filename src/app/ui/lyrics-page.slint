@@ -1,0 +1,80 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { TextButton } from "widgets.slint";
+import { Deck, LyricsState, LyricsText } from "state.slint";
+
+export component LyricsPage inherits Rectangle {
+    in property <bool> on-record;
+    in property <length> letter: 44px;
+    in property <length> margin: Math.max(Theme.inset, Math.min(root.width * 0.08, 96px));
+    private property <color> bright: on-record ? Theme.ink : Theme.text;
+    private property <length> followed;
+    private property <length> browsed;
+    private property <length> scroll: pause.running ? root.browsed : root.followed;
+    private property <[string]> lines: LyricsText.lines;
+
+    animate scroll { duration: pause.running ? 110ms : LyricsText.glides ? 260ms : 0ms; easing: ease-out; }
+    changed lines => { pause.running = false; root.followed = 0px; }
+    init => { LyricsText.opened(); }
+    clip: true;
+
+    TouchArea {
+        scroll-event(event) => {
+            if (!pause.running) { root.browsed = root.scroll; }
+            root.browsed = Math.clamp(root.browsed + event.delta-y, Math.min(0px, root.height - text.height), 0px);
+            pause.running = false;
+            pause.running = true;
+            return accept;
+        }
+        text := VerticalLayout {
+            y: root.scroll;
+            width: root.width;
+            height: self.preferred-height;
+            padding-top: LyricsText.timed ? root.height * 0.4 : 48px;
+            padding-bottom: LyricsText.timed ? root.height * 0.5 : 72px;
+            padding-left: root.margin;
+            padding-right: root.margin;
+            for words[index] in LyricsText.lines: line := Rectangle {
+                private property <bool> current: LyricsText.current == index;
+                private property <length> centred: Math.min(0px, root.height * 0.42 - self.y - self.height / 2);
+                function follow() { if (self.current) { root.followed = self.centred; } }
+                changed current => { self.follow(); }
+                changed centred => { self.follow(); }
+                height: label.preferred-height;
+                label := Text {
+                    width: 100%;
+                    text: words == "" ? " " : words;
+                    wrap: word-wrap;
+                    color: !LyricsText.timed || touch.has-hover ? root.bright : root.on-record ? Theme.ink.with-alpha(line.current ? 1 : 0.35) : line.current ? Theme.record : index < LyricsText.current ? #ffffff30 : Theme.faint;
+                    font-family: LyricsText.timed ? Theme.display : "Adrenaline Text";
+                    font-size: LyricsText.timed ? root.letter : 20px;
+                    font-weight: LyricsText.timed ? 800 : 400;
+                    animate color { duration: 110ms; }
+                }
+                touch := TouchArea { enabled: LyricsText.timed; mouse-cursor: LyricsText.timed ? pointer : default; clicked => { pause.running = false; LyricsText.seek(index); } }
+            }
+        }
+    }
+    pause := Timer { interval: 4s; running: false; triggered => { if (LyricsText.timed) { self.running = false; } } }
+
+    if LyricsText.lines.length == 0 && LyricsText.state != LyricsState.loading: VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        Text { text: LyricsText.state == LyricsState.searching ? "Looking online" : "No lyrics yet"; color: Theme.text; font-family: Theme.display; font-size: 34px; font-weight: 800; horizontal-alignment: center; }
+        Text {
+            text: LyricsText.state == LyricsState.not-found ? "Nobody has shared lyrics for this recording." : LyricsText.state == LyricsState.offline ? "lrclib.net could not be reached." : "This sends the title and artist to lrclib.net.";
+            color: Theme.muted;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout { alignment: center; TextButton { text: "Look online"; icon: Icons.search; primary: true; enabled: LyricsText.state != LyricsState.searching && Deck.has-song; clicked => { LyricsText.look-online(); } } }
+    }
+    if LyricsText.lines.length > 0 && !LyricsText.timed: TextButton {
+        x: parent.width - self.width - Theme.inset;
+        width: self.preferred-width;
+        y: Theme.inset;
+        text: LyricsText.state == LyricsState.searching ? "Looking online" : LyricsText.state == LyricsState.not-found ? "No timed lyrics found" : LyricsText.state == LyricsState.offline ? "Could not reach lrclib.net" : "Find timed lyrics";
+        icon: Icons.search;
+        enabled: LyricsText.state != LyricsState.searching;
+        clicked => { LyricsText.look-online(); }
+    }
+}

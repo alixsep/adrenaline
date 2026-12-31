@@ -1,0 +1,36 @@
+.body {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  height: 440px;
+  border: solid var(--line);
+  border-width: 0 1px 1px 0;
+  background: var(--background);
+}
+
+.page {
+  overflow-y: auto;
+  scrollbar-color: #ffffff2e transparent;
+  scrollbar-width: thin;
+}
+
+/* The table and the pages of the app are darker than its bars. */
+.page > * {
+  background: none;
+}
+
+@container window (width < 900px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .body > :first-child {
+    display: none;
+  }
+}
+
+@container window (width < 720px) {
+  .body {
+    height: auto;
+    min-height: 440px;
+  }
+}

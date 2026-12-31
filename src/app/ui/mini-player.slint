@@ -1,0 +1,139 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { ArtistLinks, IconButton, Marquee, Surface } from "widgets.slint";
+import { DeckButton, Handle, LargeArtwork, PlayButton, SeekLine, Seeker, SongTitle, Texture } from "deck.slint";
+import { Following } from "spines.slint";
+import { Deck, LyricsText, Shell, Wheel } from "state.slint";
+
+component WindowButtons inherits HorizontalLayout {
+    in property <bool> on-record;
+    in property <bool> with-shape: true;
+    if root.with-shape: IconButton { on-record: root.on-record; active: true; glyph: 14px; icon: Icons.shape; label: "Change shape"; clicked => { Shell.change-shape(); } }
+    IconButton { on-record: root.on-record; active: true; glyph: 14px; icon: Icons.expand; label: "Full window"; keys: "Ctrl M"; clicked => { Shell.toggle-mini(); } }
+    IconButton { on-record: root.on-record; active: true; glyph: 14px; icon: Icons.close; label: "Close"; clicked => { Shell.close(); } }
+}
+
+component Transport inherits HorizontalLayout {
+    cross-axis-alignment: center;
+    spacing: 2px;
+    DeckButton { active: true; icon: Icons.previous; label: "Previous"; keys: "Ctrl Left"; clicked => { Deck.previous(); } }
+    PlayButton { width: 48px; height: 36px; }
+    DeckButton { active: true; icon: Icons.next; label: "Next"; keys: "Ctrl Right"; clicked => { Deck.next(); } }
+}
+
+/// One line: words on the left, controls on the right, beside the room kept free for the window buttons.
+component LowFace inherits Rectangle {
+    in property <length> window-buttons;
+    private property <length> words: self.width - window-buttons - controls.width - 28px;
+    private property <bool> has-words: words >= 80px;
+
+    if root.has-words: SongTitle { x: 12px; y: parent.height / 2 - 23px; width: root.words; size: 20px; }
+    if root.has-words: Marquee { x: 12px; y: parent.height / 2 + 2px; width: root.words; height: 18px; text: Deck.artist; size: Theme.small; }
+    controls := Transport {
+        x: root.has-words ? parent.width - root.window-buttons - self.width - 8px : (parent.width - self.width) / 2;
+        width: self.preferred-width;
+        height: 36px;
+    }
+    SeekLine { y: parent.height - self.height; }
+}
+
+/// Title, artist, controls and waveform under each other, as many as the height allows. The controls always stay.
+component Face inherits Rectangle {
+    in property <bool> has-list;
+    in property <length> window-buttons;
+    private property <bool> centred: window-buttons == 0px;
+    private property <length> letter: Math.round(Math.clamp(Math.min(self.height * 0.19, self.width * 0.13), 20px, 40px) / 1px) * 1px;
+    private property <length> title-height: self.height >= 78px ? Math.ceil(letter * 1.2 / 1px) * 1px : 0px;
+    private property <length> artist-height: self.height >= 98px ? 20px : 0px;
+    private property <length> controls-y: (title-height > 0px ? 6px : 4px) + title-height + artist-height;
+    private property <length> wave-y: controls-y + 40px;
+    private property <bool> has-wave: self.height - wave-y >= 24px;
+
+    if root.title-height > 0px: SongTitle { x: 12px; y: 6px; width: parent.width - 24px - root.window-buttons; height: root.title-height; size: root.letter; }
+    if root.artist-height > 0px: ArtistLinks { x: 12px; y: 6px + root.title-height; width: parent.width - 24px; height: root.artist-height; size: root.width < 200px ? Theme.small : 15px; chosen(row, adds) => { Shell.toggle-mini(); Deck.show-artist(row, adds); } }
+    HorizontalLayout {
+        x: root.centred ? (parent.width - self.width) / 2 : 6px;
+        y: root.controls-y;
+        width: self.preferred-width;
+        height: 36px;
+        cross-axis-alignment: center;
+        Transport { }
+        if root.has-list && LyricsText.timed && root.width >= 190px: DeckButton { active: Shell.prefers-words; icon: Icons.lyrics; label: Shell.prefers-words ? "Show up next" : "Show the lyrics"; clicked => { Shell.prefers-words = !Shell.prefers-words; } }
+    }
+    if root.has-wave: Seeker { x: 0; y: root.wave-y; width: 100%; height: parent.height - root.wave-y; }
+    if !root.has-wave: SeekLine { y: parent.height - self.height; height: Math.min(14px, parent.height - root.controls-y - 36px); }
+}
+
+/// A narrow window stands: cover, face and list under each other. A wide one lies: cover and face side by side, with the
+/// list under them unless it is a bar.
+export component MiniPlayer inherits Surface {
+    private property <bool> stands: self.width < 300px && self.height >= 100px;
+    private property <bool> is-low: !stands && self.height < 100px;
+
+    private property <length> standing-face: self.height < 180px ? 54px : self.height < 220px ? 78px : self.height < 270px ? 98px : 142px;
+    private property <length> standing-cover: Math.round(Math.min(self.width, self.height * 0.5) / 1px) * 1px;
+    private property <length> lying-head: Math.round(Math.clamp(self.width * 0.3, 136px, 300px) / 1px) * 1px;
+    private property <bool> is-bar: !stands && self.width >= self.height * 2.4;
+    private property <bool> has-list: !is-bar && !(stands && self.height < 270px) && self.height - (stands ? standing-cover + standing-face : lying-head) >= 32px;
+
+    private property <length> head: has-list ? lying-head : self.height;
+    private property <length> lying-cover: Math.round(Math.min(head, self.width - (is-low ? 128px : 190px), is-bar && !is-low ? self.width * 0.33 : head) / 1px) * 1px;
+
+    private property <length> cover-width: stands ? self.width : lying-cover >= 64px ? lying-cover : 0px;
+    private property <length> cover-height: !stands ? head : has-list ? standing-cover : self.height - standing-face;
+    private property <length> face-x: stands ? 0px : cover-width;
+    private property <length> face-y: stands ? cover-height : 0px;
+    private property <length> face-width: self.width - face-x;
+    private property <length> face-height: stands ? standing-face : head;
+    private property <bool> has-window-buttons: !stands && face-width >= (is-low ? 330px : 270px);
+    private property <length> window-buttons: has-window-buttons ? 3 * Theme.control + 4px : 0px;
+
+    function show-words() {
+        Shell.words-open = root.has-list;
+        if (root.has-list) { LyricsText.opened(); }
+    }
+    changed has-list => { self.show-words(); }
+    init => { self.show-words(); }
+
+    background: Theme.record;
+    Texture { }
+    area := Handle {
+        width: 100%;
+        height: 100%;
+        double-clicked => { Shell.toggle-mini(); }
+        scroll-event(event) => {
+            Deck.volume = Math.clamp(Deck.volume + Wheel.steps(event.delta-y) * 0.04, 0, 1);
+            Deck.volume-changed(Deck.volume);
+            loudness.running = false;
+            loudness.running = true;
+            return accept;
+        }
+        if root.cover-width > 0px: LargeArtwork {
+            x: 0;
+            y: 0;
+            width: root.cover-width;
+            height: root.cover-height;
+            if loudness.running: Rectangle {
+                background: #000000a0;
+                Text { text: Math.round(Deck.volume * 100) + "%"; color: Theme.text; font-family: Theme.display; font-size: Math.clamp(Math.min(root.cover-width, root.cover-height) * 0.3, 24px, 90px); font-weight: 800; }
+            }
+        }
+        if root.is-low: LowFace { x: root.face-x; y: 0; width: root.face-width; height: root.height; window-buttons: root.window-buttons; }
+        if !root.is-low: Face { x: root.face-x; y: root.face-y; width: root.face-width; height: root.face-height; has-list: root.has-list; window-buttons: root.window-buttons; }
+        if root.has-list: Following {
+            captioned: true;
+            y: root.face-y + root.face-height;
+            height: root.height - self.y;
+        }
+        if root.has-window-buttons: WindowButtons { x: parent.width - self.width - 4px; y: 4px; width: self.preferred-width; height: Theme.control; on-record: true; }
+        if area.has-hover && !root.has-window-buttons && (root.cover-width > 0px || !root.is-low): Rectangle {
+            x: root.is-low ? 0px : parent.width - self.width;
+            y: 0;
+            width: root.stands || root.is-low ? root.cover-width : 3 * Theme.control;
+            height: Theme.control;
+            background: #000000a0;
+            WindowButtons { x: parent.width - self.width; width: self.preferred-width; height: 100%; with-shape: parent.width >= 3 * Theme.control; }
+        }
+    }
+    loudness := Timer { interval: 900ms; running: false; triggered => { self.running = false; } }
+}

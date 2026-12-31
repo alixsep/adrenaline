@@ -1,0 +1,99 @@
+.deck {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template: 82px 54px / var(--deck) minmax(0, 1fr) auto;
+  height: var(--deck);
+  background: var(--record);
+  color: var(--ink);
+}
+
+/* Parts it from the page behind it, which has the same colour. */
+.deck::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--ink);
+  pointer-events: none;
+}
+
+.cover {
+  grid-row: 1 / -1;
+  position: relative;
+  width: var(--deck);
+  height: var(--deck);
+  object-fit: cover;
+}
+
+.names {
+  position: relative;
+  min-width: 0;
+  padding: 6px 16px 0;
+}
+
+.title {
+  overflow: hidden;
+  font: 800 46px/50px var(--display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.credits {
+  display: flex;
+  gap: 14px;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.credits span {
+  overflow: hidden;
+  opacity: 0.7;
+  text-overflow: ellipsis;
+}
+
+.waveform {
+  position: relative;
+  grid-column: 2 / -1;
+  min-width: 0;
+}
+
+@container window (width < 720px) {
+  .deck {
+    grid-template: 88px 60px 48px / 88px minmax(0, 1fr);
+    height: 196px;
+  }
+
+  .cover {
+    grid-row: 1;
+    width: 88px;
+    height: 88px;
+  }
+
+  .names {
+    padding: 14px var(--inset) 0;
+  }
+
+  .title {
+    font-size: 36px;
+    line-height: 38px;
+  }
+
+  .names ~ * {
+    grid-column: 1 / -1;
+  }
+}
+
+@container window (width < 420px) {
+  .title {
+    font-size: 27px;
+  }
+}
+
+@container window (width < 340px) {
+  .credits {
+    gap: 8px;
+    font-size: var(--small);
+  }
+}

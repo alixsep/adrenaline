@@ -1,0 +1,22 @@
+{
+  "players": [
+    { "key": "adrenaline", "name": "Adrenaline", "version": "1.0.0" },
+    { "key": "elisa", "name": "Elisa", "version": "26.12.0" },
+    { "key": "dopamine", "name": "Dopamine", "version": "3.0.14" }
+  ],
+  "start": { "adrenaline": 120, "elisa": 728, "dopamine": 453 },
+  "scan": { "adrenaline": 330, "elisa": 3340, "dopamine": 5630 },
+  "restingMemory": { "adrenaline": 66, "elisa": 181, "dopamine": 497 },
+  "playingMemory": { "adrenaline": 70, "elisa": 243, "dopamine": 455 },
+  "restingProcessor": { "adrenaline": 0.4, "elisa": 0.6, "dopamine": 3.7 },
+  "minimizedProcessor": { "adrenaline": 0, "elisa": 0, "dopamine": 3.3 },
+  "playingProcessor": { "adrenaline": 4, "elisa": 3.6, "dopamine": 8.8 },
+  "installed": { "adrenaline": 47, "elisa": 7, "dopamine": 471 },
+  "millisecondsToClose": 5,
+  "measured": {
+    "date": "31 December 2026",
+    "rounds": 5,
+    "songs": 4049,
+    "machine": "Intel Core i7-12700H with Iris Xe graphics, Fedora 44, KWin on Wayland"
+  }
+}

@@ -1,0 +1,16 @@
+.parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  gap: 1px;
+  background: #232326;
+}
+
+.parts > * {
+  background: var(--pane);
+}
+
+@container window (width < 1000px) {
+  .parts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

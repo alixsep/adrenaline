@@ -1,0 +1,4 @@
+CREATE TABLE lyrics (
+    path BLOB PRIMARY KEY,
+    text TEXT NOT NULL
+) WITHOUT ROWID;

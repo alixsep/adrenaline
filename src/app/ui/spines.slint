@@ -1,0 +1,81 @@
+import { ListView } from "scrolling.slint";
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Cover, Icon, IconButton } from "widgets.slint";
+import { LyricsPage } from "lyrics-page.slint";
+import { LyricsText, Queue, Shell, SongRow } from "state.slint";
+
+component Spine inherits Rectangle {
+    in property <SongRow> song;
+    in property <bool> with-cover;
+    in property <bool> with-length;
+    in property <bool> removable;
+    callback play;
+    callback remove;
+    private property <length> text-start: with-cover ? self.height + 12px : 12px;
+    private property <length> text-width: self.width - text-start - (with-length ? 64px : 12px);
+    private property <bool> hovered: touch.has-hover || removal.has-hover;
+
+    background: hovered ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: "Play " + song.title;
+    accessible-action-default => { root.play(); }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.play(); } }
+    if root.with-cover: Cover {
+        x: 0;
+        width: self.height;
+        source: root.song.cover;
+        present: root.song.has-cover;
+        if touch.has-hover: Rectangle {
+            background: #000000a0;
+            Icon { commands: Icons.play; size: 18px; tint: Theme.text; }
+        }
+    }
+    VerticalLayout {
+        x: root.text-start;
+        width: root.text-width - (removal.visible && !root.with-length ? 28px : 0px);
+        alignment: center;
+        Text { text: root.song.title; color: Theme.text; overflow: elide; }
+        if root.height >= 40px: Text { text: root.song.artist; color: Theme.faint; font-size: Theme.small; overflow: elide; }
+    }
+    if root.with-length && !removal.visible: Text { x: parent.width - self.width - 14px; text: root.song.duration; color: Theme.faint; font-size: Theme.small; }
+    removal := IconButton { x: parent.width - self.width - 6px; visible: root.removable && root.hovered; glyph: 14px; icon: Icons.close; label: "Remove from up next"; clicked => { root.remove(); } }
+}
+
+export component Spines inherits Rectangle {
+    private property <length> row-height: Math.round(self.height / Math.max(1, Math.floor((self.height + 6px) / Theme.queue-row)) / 1phx) * 1phx;
+    private property <bool> suggests: Queue.rows.length == 0;
+    changed row-height => { Queue.covers-resized(self.row-height / 1px); }
+    init => { Queue.covers-resized(self.row-height / 1px); }
+
+    background: Theme.pane;
+    ListView {
+        width: 100%;
+        height: 100%;
+        for song[index] in root.suggests ? Queue.suggestions : Queue.rows: Spine {
+            height: root.row-height;
+            song: song;
+            with-cover: root.width >= 170px;
+            with-length: root.width >= 400px;
+            removable: !root.suggests;
+            play => { if (root.suggests) { Queue.play-suggestion(index); } else { Queue.play(index); } }
+            remove => { Queue.remove(index); }
+        }
+    }
+    if root.suggests && Queue.suggestions.length == 0: Text { width: parent.width - 24px; text: "Nothing up next"; color: Theme.muted; horizontal-alignment: center; overflow: elide; }
+}
+
+/// The next songs, songs that would go well with this one when nothing is up next, or the lyrics when asked for.
+export component Following inherits Rectangle {
+    in property <length> margin: 12px;
+    in property <length> letter: Math.clamp(root.width * 0.085, 20px, 44px);
+    in property <bool> captioned;
+    out property <bool> suggests: Queue.rows.length == 0 && Queue.suggestions.length > 0;
+    out property <bool> has-words: LyricsText.timed && LyricsText.lines.length > 0;
+    out property <bool> shows-words: has-words && Shell.prefers-words;
+    private property <length> caption: captioned && suggests && !shows-words && self.height >= 100px ? 26px : 0px;
+
+    if root.shows-words: LyricsPage { on-record: true; margin: root.margin; letter: root.letter; }
+    if root.caption > 0px: Text { x: 12px; y: 0; height: root.caption; text: "More to play"; color: Theme.ink; font-size: Theme.small; font-weight: 700; vertical-alignment: center; }
+    if !root.shows-words: Spines { y: root.caption; height: parent.height - self.y; }
+}

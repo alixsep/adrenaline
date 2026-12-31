@@ -1,0 +1,172 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Cover, Icon, Stars } from "widgets.slint";
+import { Menu, MenuEntry } from "state.slint";
+
+component Line inherits VerticalLayout {
+    in property <MenuEntry> entry;
+    in property <bool> current;
+    callback entered;
+    callback clicked;
+    callback reached(length);
+
+    private property <color> strong: current ? Theme.ink : entry.destructive ? Theme.danger : Theme.text;
+    private property <color> quiet: current ? Theme.ink : entry.destructive ? Theme.danger : Theme.muted;
+
+    changed current => { root.report(); }
+    init => { root.report(); }
+    function report() {
+        if (root.current) { root.reached(root.y + row.y); }
+    }
+
+    if root.entry.separated: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.line; } }
+    row := Rectangle {
+        height: Theme.line-row;
+        background: root.current ? Menu.colour : transparent;
+        accessible-role: button;
+        accessible-label: root.entry.label;
+        accessible-action-default => { root.clicked(); }
+        if root.entry.icon != "": Icon { x: Theme.inset; size: 16px; commands: root.entry.icon; tint: root.quiet; }
+        Text {
+            x: root.entry.icon == "" ? Theme.inset : 40px;
+            width: parent.width - self.x - (root.entry.chosen || root.entry.leads-on ? 36px : hint.text == "" ? Theme.inset : hint.preferred-width + 2 * Theme.inset);
+            height: 100%;
+            text: root.entry.label;
+            color: root.strong;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        hint := Text { x: parent.width - self.width - Theme.inset; height: 100%; text: root.entry.hint; color: root.current ? Theme.ink : Theme.faint; font-size: Theme.small; vertical-alignment: center; }
+        if root.entry.chosen || root.entry.leads-on: Icon {
+            x: parent.width - self.width - Theme.inset;
+            size: root.entry.chosen ? 14px : 12px;
+            commands: root.entry.chosen ? Icons.check : Icons.onward;
+            tint: root.current ? Theme.ink : root.entry.chosen ? Theme.record : Theme.faint;
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            changed has-hover => { if (self.has-hover) { root.entered(); } }
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+component Panel inherits Rectangle {
+    in property <[MenuEntry]> entries;
+    in property <int> current;
+    in property <bool> with-head;
+    in property <length> tallest;
+    out property <length> gap: 4px;
+    out property <int> leading: -1;
+    out property <length> leading-y: line-y + head + scroll.content-y;
+    callback entered(int);
+    callback clicked(int);
+
+    private property <length> head: with-head ? Menu.head : 0px;
+    private property <length> line-y;
+
+    width: 268px;
+    height: Math.min(head + lines.preferred-height, tallest);
+    background: Theme.raised;
+
+    TouchArea { }
+    if root.with-head: Rectangle {
+        y: 0;
+        height: root.head;
+        background: Menu.colour;
+        private property <length> text-x: Menu.has-cover ? root.head + 12px : Theme.inset;
+        if Menu.has-cover: Cover { x: 0; y: 0; width: root.head; height: root.head; source: Menu.cover; present: true; }
+        Text { x: parent.text-x; y: 7px; width: parent.width - self.x - Theme.inset; text: Menu.title; color: Theme.ink; font-family: Theme.display; font-size: 18px; font-weight: 800; overflow: elide; }
+        Text { x: parent.text-x; y: 28px; width: parent.width - self.x - Theme.inset; text: Menu.note; color: Theme.ink.with-alpha(0.72); font-size: Theme.small; overflow: elide; }
+        if Menu.has-rating: Stars { x: parent.text-x; y: 48px; height: 22px; offered: true; tint: Theme.ink; rest: Theme.ink.with-alpha(0.2); rating: Menu.rating; rate(stars) => { Menu.rating = stars; Menu.rate(stars); } }
+    }
+    Rectangle {
+        y: root.head;
+        height: parent.height - root.head;
+        clip: true;
+        scroll := Flickable {
+            content-height: lines.preferred-height;
+            lines := VerticalLayout {
+                padding-top: root.gap;
+                padding-bottom: root.gap;
+                for entry[index] in root.entries: Line {
+                    entry: entry;
+                    current: root.current == index;
+                    entered => { root.entered(index); }
+                    clicked => { root.clicked(index); }
+                    reached(y) => {
+                        if (entry.leads-on) {
+                            root.leading = index;
+                            root.line-y = y;
+                        }
+                        if (y + scroll.content-y < 0px) { scroll.content-y = root.gap - y; }
+                        else if (y + Theme.line-row + scroll.content-y > scroll.height) { scroll.content-y = scroll.height - y - Theme.line-row - root.gap; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component Shadow inherits Rectangle {
+    background: Theme.raised;
+    drop-shadow-blur: 22px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: #000000b0;
+}
+
+export component MenuOverlay inherits Rectangle {
+    private property <bool> shown;
+    private property <length> margin: 8px;
+    private property <int> waiting: -1;
+    private property <length> tallest: 446px;
+
+    opacity: shown ? 1 : 0;
+    animate opacity { duration: Theme.quick; easing: ease-out; }
+    init => { root.shown = true; }
+
+    TouchArea {
+        clicked => { Menu.open = false; }
+        pointer-event(event) => { if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) { Menu.open = false; } }
+        scroll-event(event) => { return accept; }
+    }
+    settle := Timer {
+        interval: 140ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            Menu.unfold(root.waiting);
+        }
+    }
+    Shadow { x: main.x; y: main.y; width: main.width; height: main.height; }
+    Shadow { x: branch.x; y: branch.y; width: branch.width; height: branch.height; visible: branch.visible; }
+    main := Panel {
+        x: Math.max(root.margin, Math.min(Menu.x, root.width - self.width - root.margin));
+        y: Math.max(root.margin, Math.min(Menu.y, root.height - self.height - root.margin));
+        entries: Menu.entries;
+        current: Menu.current;
+        with-head: Menu.title != "";
+        tallest: Math.min(root.height - 2 * root.margin, root.tallest);
+        entered(index) => {
+            Menu.current = index;
+            root.waiting = index;
+            settle.running = Menu.entries[index].leads-on ? !Menu.is-unfolded(index) : Menu.branch-open;
+        }
+        clicked(index) => { Menu.pick(index); }
+    }
+    branch := Panel {
+        private property <bool> fits-right: main.x + main.width + self.width <= root.width - root.margin;
+        x: self.fits-right ? main.x + main.width : main.x - self.width;
+        y: Math.max(root.margin, Math.min(main.y + main.leading-y - self.gap, root.height - self.height - root.margin));
+        visible: Menu.branch-open;
+        entries: Menu.branch;
+        current: Menu.branch-current;
+        tallest: Math.min(root.height - 2 * root.margin, root.tallest);
+        entered(index) => {
+            settle.running = false;
+            Menu.current = main.leading;
+            Menu.branch-current = index;
+        }
+        clicked(index) => { Menu.choose-in-branch(index); }
+    }
+}

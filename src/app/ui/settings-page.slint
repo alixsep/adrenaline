@@ -1,0 +1,399 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Choice, Icon, IconButton, IndexRow, Lettering, Slider, TextButton, TextField, Toggle } from "widgets.slint";
+import { ScrollArea } from "scrolling.slint";
+import { PageHeader } from "page-header.slint";
+import { EqualizerPage } from "equalizer-page.slint";
+import { DetectionWords, Guide, Inbox, ListeningHistory, Preferences, SettingsSection, Updates } from "state.slint";
+
+component Setting inherits Rectangle {
+    in property <string> title;
+    in property <string> note;
+    private property <length> text-width: self.width - controls.width - 3 * Theme.inset;
+
+    height: Theme.tall-row;
+    Text { x: Theme.inset; y: root.note == "" ? 0px : 7px; width: root.text-width; height: root.note == "" ? root.height : self.preferred-height; text: root.title; color: Theme.text; overflow: elide; vertical-alignment: center; }
+    if root.note != "": Text { x: Theme.inset; y: 27px; width: root.text-width; text: root.note; color: Theme.faint; font-size: Theme.small; overflow: elide; }
+    controls := HorizontalLayout {
+        x: parent.width - self.width - Theme.inset;
+        width: self.preferred-width;
+        height: 100%;
+        cross-axis-alignment: center;
+        spacing: 6px;
+        @children
+    }
+}
+
+component Amount inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> shown;
+    in property <float> value;
+    callback moved(float);
+    cross-axis-alignment: center;
+    spacing: 12px;
+    Text { width: 84px; text: root.shown; color: Theme.muted; horizontal-alignment: right; }
+    Slider { width: 180px; label: root.label; value: root.value; moved(value) => { root.moved(value); } }
+}
+
+/// Any whole number, or none at all, which counts as 0.
+component Limit inherits HorizontalLayout {
+    in property <int> amount;
+    in property <string> unit;
+    in property <string> endless;
+    callback choose(int);
+    private property <int> largest: 99999;
+
+    function show() { field.text = root.amount > 0 ? root.amount : ""; }
+    function take() {
+        if (field.text.to-float() >= 1) { root.choose(Math.min(Math.floor(field.text.to-float()), root.largest)); }
+        self.show();
+    }
+    init => { self.show(); }
+    changed amount => { self.show(); }
+    cross-axis-alignment: center;
+    spacing: 8px;
+    field := TextField {
+        width: 72px;
+        hint: root.unit;
+        input-type: number;
+        accepted => { root.take(); }
+        changed has-focus => { if (!self.has-focus) { root.take(); } }
+    }
+    Text { width: 32px; text: field.text != "" ? root.unit : ""; color: Theme.muted; }
+    TextButton { width: 76px; text: root.endless; quiet: true; selected: root.amount == 0; clicked => { field.text = ""; root.choose(0); } }
+}
+
+component Section inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> action;
+    callback acted;
+
+    PageHeader {
+        y: 0;
+        title: root.title;
+        subtitle: root.subtitle;
+        if root.action != "": TextButton { text: root.action; primary: true; clicked => { root.acted(); } }
+    }
+    ScrollArea {
+        place: "settings " + root.title;
+        x: 0;
+        y: Theme.header;
+        width: 100%;
+        height: parent.height - Theme.header;
+        content-height: rows.preferred-height + Theme.inset;
+        rows := VerticalLayout {
+            y: 0;
+            alignment: start;
+            @children
+        }
+    }
+}
+
+component LibrarySection inherits Section {
+    title: "Library";
+    subtitle: Preferences.library-summary;
+    action: "Add folder";
+    acted => { Preferences.add-folder(); }
+
+    for folder[index] in Preferences.folders: Setting {
+        title: folder.path;
+        note: folder.note;
+        if folder.is-missing: TextButton { text: "Find"; clicked => { Preferences.find-folder(index); } }
+        TextButton { text: "Remove"; clicked => { Preferences.remove-folder(index); } }
+    }
+    Setting {
+        title: "Look for changes";
+        note: "New and changed songs are picked up on their own. This checks everything again.";
+        TextButton { text: "Check now"; clicked => { Preferences.rescan(); } }
+    }
+    Setting {
+        title: "Inbox folder";
+        note: Inbox.folder == "" ? "Songs you put here are checked before they join your library." : Inbox.folder;
+        TextButton { text: Inbox.folder == "" ? "Choose" : "Change"; clicked => { Inbox.choose-folder(); } }
+    }
+    Setting {
+        title: "How Adrenaline keeps your music";
+        note: "One flat folder, an inbox for new songs, and nothing changed without asking.";
+        TextButton { text: "Show the guide"; clicked => { Guide.start(); } }
+    }
+    Setting {
+        title: "Copies of your library";
+        note: "Ratings, plays and playlists are copied every day you listen. The last 5 copies are kept.";
+        TextButton { text: "Restore"; clicked => { Preferences.restore-copy(); } }
+        TextButton { text: "Save a copy"; clicked => { Preferences.save-copy(); } }
+    }
+    Setting {
+        title: "Keep undo for";
+        note: "The original files are kept this long after a change, and deleted songs too.";
+        Limit { amount: Preferences.undo-days; unit: "days"; endless: "Forever"; choose(days) => { Preferences.keep-undo-days(days); } }
+    }
+    Setting {
+        title: "Most space for undo";
+        note: "The oldest changes make room when it is full. The newest one can always be undone.";
+        Limit { amount: Preferences.undo-gigabytes; unit: "GB"; endless: "No limit"; choose(gigabytes) => { Preferences.keep-undo-gigabytes(gigabytes); } }
+    }
+    Setting {
+        title: "Shared library";
+        note: Preferences.shared-library == "" ? "Keep plays, ratings and playlists the same everywhere, in a folder on a shared drive or a NAS." : Preferences.shared-library;
+        if Preferences.shared-library != "": TextButton { text: "Stop sharing"; clicked => { Preferences.stop-sharing-library(); } }
+        TextButton { text: Preferences.shared-library == "" ? "Choose folder" : "Change"; clicked => { Preferences.share-library(); } }
+    }
+    if Preferences.has-dopamine: Setting {
+        title: "Bring your history from Dopamine";
+        note: "Ratings, play counts and dates added. Nothing in Dopamine changes.";
+        TextButton { text: "Import"; clicked => { Preferences.import-dopamine(); } }
+    }
+}
+
+component PlaybackSection inherits Section {
+    title: "Playback";
+    subtitle: "Changes apply right away.";
+
+    Setting {
+        title: "Play through";
+        TextButton { text: Preferences.output; icon: Icons.volume; clicked => { Preferences.choose-output(self.absolute-position.x, self.absolute-position.y + self.height); } }
+    }
+    Setting {
+        title: "Crossfade";
+        note: "Blend the end of a song into the next one.";
+        Amount { label: "Crossfade"; shown: Preferences.crossfade < 0.5 ? "Off" : Math.round(Preferences.crossfade) + " seconds"; value: Preferences.crossfade / 12; moved(value) => { Preferences.set-crossfade(value * 12); } }
+    }
+    Setting {
+        title: "Even out loudness";
+        note: "Uses the ReplayGain values stored in your files.";
+        Choice { options: ["Off", "By song", "By album"]; chosen: Preferences.levelling; choose(index) => { Preferences.set-levelling(index); } }
+    }
+    if Preferences.levelling > 0: Setting {
+        title: "Loudness adjustment";
+        note: "Raise or lower every evened-out song.";
+        Amount { label: "Loudness adjustment"; shown: Preferences.loudness-shift; value: Preferences.loudness / 24 + 0.5; moved(value) => { Preferences.set-loudness((value - 0.5) * 24); } }
+    }
+    if Preferences.levelling > 0: Setting {
+        title: "Prevent distortion";
+        note: "Never raise a song past the loudest level it can take.";
+        Toggle { label: "Prevent distortion"; on: Preferences.prevent-clipping; toggled => { Preferences.toggle-clipping(); } }
+    }
+    Setting {
+        title: "Count a song as played";
+        note: "Anything shorter still adds to your listening time.";
+        Choice { options: ["After a part", "After a time"]; chosen: Preferences.play-measure; choose(index) => { Preferences.set-play-measure(index); } }
+    }
+    Setting {
+        title: Preferences.play-measure == 0 ? "Part of the song needed" : "Time needed";
+        Amount { label: "Needed for a play"; shown: Preferences.play-needed; value: Preferences.play-amount; moved(value) => { Preferences.set-play-amount(value); } }
+    }
+    Setting {
+        title: "Find lyrics online";
+        note: "Sends the title and artist of songs without timed lyrics to lrclib.net.";
+        Toggle { label: "Find lyrics online"; on: Preferences.online-lyrics; toggled => { Preferences.toggle-online-lyrics(); } }
+    }
+    Setting {
+        title: ListeningHistory.user == "" ? "Online listening history" : "Online listening history of " + ListeningHistory.user;
+        note: "Sends the title, artist, album, length and time of songs you play to listenbrainz.org.";
+        if ListeningHistory.user == "": TextButton { text: "Get a token"; clicked => { ListeningHistory.open-token-page(); } }
+        if ListeningHistory.user != "": TextButton { text: "Disconnect"; clicked => { ListeningHistory.disconnect(); } }
+    }
+    if ListeningHistory.user == "": Setting {
+        title: "ListenBrainz token";
+        note: "Nothing is sent until you connect.";
+        TextField { width: 220px; hint: "Paste your token"; text <=> ListeningHistory.token; accepted => { ListeningHistory.connect(self.text); } }
+        TextButton { text: ListeningHistory.connecting ? "Connecting" : "Connect"; enabled: ListeningHistory.token != "" && !ListeningHistory.connecting; clicked => { ListeningHistory.connect(ListeningHistory.token); } }
+    }
+    Setting {
+        title: "Closing the window";
+        note: "Adrenaline can go on playing from an icon in the tray.";
+        Choice { options: ["Stops the music", "Keeps playing"]; chosen: Preferences.keeps-playing ? 1 : 0; choose(index) => { Preferences.set-keeps-playing(index == 1); } }
+    }
+    Setting {
+        title: "Start with the computer";
+        note: "Adrenaline waits in the tray after you sign in.";
+        Toggle { label: "Start with the computer"; on: Preferences.starts-with-computer; toggled => { Preferences.toggle-starts-with-computer(); } }
+    }
+    Setting {
+        title: "Pick up where you left off";
+        note: "Open with the last song and everything that was up next.";
+        Toggle { label: "Pick up where you left off"; on: Preferences.resume; toggled => { Preferences.toggle-resume(); } }
+    }
+}
+
+component AppearanceSection inherits Section {
+    title: "Appearance";
+    subtitle: "Make it yours.";
+
+    Setting {
+        title: "Colour";
+        TextButton { text: "From the cover"; selected: Preferences.colour < 0; clicked => { Preferences.set-colour(-1); } }
+        for swatch[index] in Preferences.swatches: Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: Theme.control-radius;
+            background: swatch;
+            accessible-role: button;
+            accessible-label: "Colour " + (index + 1);
+            accessible-action-default => { Preferences.set-colour(index); }
+            if Preferences.colour == index: Icon { size: 14px; commands: Icons.check; tint: Theme.ink; }
+            TouchArea { mouse-cursor: pointer; clicked => { Preferences.set-colour(index); } }
+        }
+    }
+    Setting {
+        title: "Texture";
+        note: "A dithered pattern behind the player that moves with the music.";
+        Toggle { label: "Texture"; on: Preferences.living-texture; toggled => { Preferences.toggle-texture(); } }
+    }
+    Setting {
+        title: "Song rows";
+        Choice { options: ["Compact", "Normal", "Large"]; chosen: Preferences.row-size; choose(index) => { Preferences.set-row-size(index); } }
+    }
+    Setting {
+        title: "Columns";
+        note: "Shown when there is room.";
+        for column[index] in Preferences.columns: TextButton { text: column.name; icon: column.on ? Icons.check : ""; selected: column.on; clicked => { Preferences.toggle-column(index); } }
+    }
+}
+
+component RulesSection inherits Section {
+    title: "Rules";
+    subtitle: "What Inbox and Checkup ask you about.";
+
+    Setting {
+        title: "Lowest quality";
+        note: "Lossless files always pass.";
+        Choice { options: Preferences.bitrates; chosen: Preferences.bitrate; choose(index) => { Preferences.set-bitrate(index); } }
+    }
+    Setting {
+        title: "Every song needs";
+        for field[index] in Preferences.required: TextButton { text: field.name; icon: field.on ? Icons.check : ""; selected: field.on; clicked => { Preferences.toggle-required(index); } }
+    }
+    Setting {
+        title: "Keep guests out of titles";
+        note: "“Song (feat. Someone)” becomes “Song”, with both as its artists.";
+        Toggle { label: "Keep guests out of titles"; on: Preferences.guests-are-artists; toggled => { Preferences.toggle-guests(); } }
+    }
+    Setting {
+        title: "Words to look for";
+        note: "Such as “feat.” in front of a guest, or “x” between artists.";
+        TextButton { text: "Change"; clicked => { Preferences.section = SettingsSection.detection; } }
+    }
+}
+
+component DetectionSection inherits Section {
+    init => { DetectionWords.open-group(DetectionWords.group); }
+    title: "Detection";
+    subtitle: "The words Adrenaline looks for in your songs. Change them, or add your own.";
+
+    Setting {
+        title: "Try a name";
+        note: DetectionWords.outcome;
+        TextField { width: 300px; hint: "Artist - Title"; text <=> DetectionWords.trial; edited(text) => { DetectionWords.try-out(text); } }
+    }
+    Rectangle {
+        height: Theme.tall-row;
+        Choice { x: Theme.inset - 12px; y: parent.height - self.height; width: self.preferred-width; height: Theme.control; options: DetectionWords.groups; chosen: DetectionWords.group; choose(index) => { DetectionWords.open(index); } }
+    }
+    Rectangle {
+        height: 36px;
+        Text { x: Theme.inset; width: parent.width - 2 * Theme.inset; height: 100%; text: DetectionWords.explanation; color: Theme.muted; overflow: elide; vertical-alignment: center; }
+    }
+    Setting {
+        title: "Add your own";
+        TextField { width: 220px; hint: DetectionWords.hint; text <=> DetectionWords.new-word; accepted => { DetectionWords.add(); } }
+        TextButton { text: "Add"; enabled: DetectionWords.new-word != ""; clicked => { DetectionWords.add(); } }
+    }
+    for word[index] in DetectionWords.words: Setting {
+        title: word.text;
+        note: word.example;
+        if word.is-own: IconButton { icon: Icons.close; glyph: 14px; label: "Remove " + word.text; clicked => { DetectionWords.forget(index); } }
+        if DetectionWords.handlings.length == 2: Toggle { label: word.text; on: word.handling == 1; toggled => { DetectionWords.handle(index, 1 - word.handling); } }
+        if DetectionWords.handlings.length > 2: Choice { options: DetectionWords.handlings; chosen: word.handling; choose(handling) => { DetectionWords.handle(index, handling); } }
+    }
+    if DetectionWords.is-changed: Setting {
+        title: "Start over";
+        note: "Removes your own words from this list and sets the others back.";
+        TextButton { text: "Use the defaults"; clicked => { DetectionWords.forget-changes(); } }
+    }
+}
+
+component Shortcut inherits Rectangle {
+    in property <string> keys;
+    in property <string> does;
+    height: Theme.line-row;
+    Text { x: Theme.inset; width: 180px; height: 100%; text: root.keys; color: Theme.text; font-weight: 700; vertical-alignment: center; }
+    Text { x: Theme.inset + 180px; width: parent.width - self.x - Theme.inset; height: 100%; text: root.does; color: Theme.muted; overflow: elide; vertical-alignment: center; }
+}
+
+component ShortcutsSection inherits Section {
+    title: "Shortcuts";
+    subtitle: "Media keys work too, even when the window is hidden.";
+
+    Shortcut { keys: "Space"; does: "Play or pause"; }
+    Shortcut { keys: "Ctrl + Right"; does: "Next song"; }
+    Shortcut { keys: "Ctrl + Left"; does: "Previous song"; }
+    Shortcut { keys: "Ctrl + J"; does: "Go to the current song"; }
+    Shortcut { keys: "Ctrl + F"; does: "Search"; }
+    Shortcut { keys: "Enter"; does: "Play the chosen song"; }
+    Shortcut { keys: "Shift, Ctrl + click"; does: "Choose several songs"; }
+    Shortcut { keys: "Ctrl + click"; does: "Open several artists, genres or folders together"; }
+    Shortcut { keys: "Ctrl + A"; does: "Choose every song"; }
+    Shortcut { keys: "Delete"; does: "Delete the chosen songs, or take them out of a playlist"; }
+    Shortcut { keys: "Ctrl + 1 to 5"; does: "Rate the chosen songs, 0 clears"; }
+    Shortcut { keys: "Ctrl + E"; does: "Edit the chosen songs"; }
+    Shortcut { keys: "Ctrl + Z"; does: "Undo a playlist or file change"; }
+    Shortcut { keys: "Ctrl + H"; does: "Changes to your files"; }
+    Shortcut { keys: "Ctrl + V"; does: "Add copied files, on the Inbox page"; }
+    Shortcut { keys: "Ctrl + L"; does: "Lyrics"; }
+    Shortcut { keys: "Ctrl + I"; does: "Statistics"; }
+    Shortcut { keys: "Ctrl + M"; does: "Mini player"; }
+    Shortcut { keys: "Ctrl + ,"; does: "Settings"; }
+    Shortcut { keys: "Esc"; does: "Close, clear or cancel"; }
+}
+
+component AboutSection inherits Section {
+    title: "Adrenaline " + Preferences.version;
+    subtitle: "Play your music and keep the collection in order.";
+
+    Rectangle {
+        height: 96px;
+        Lettering { x: Theme.inset; height: 48px; fill: Theme.text; }
+    }
+    Setting { title: "Made by Alixsep"; note: "Adrenaline is free. If you love it, you can support the one who makes it."; TextButton { text: "Support"; clicked => { Preferences.support(); } } }
+    Setting {
+        title: "Look for new versions";
+        note: Updates.status + ". Asks github.com every few hours.";
+        TextButton { text: "Look now"; clicked => { Updates.look(); } }
+        Toggle { label: "Look for new versions"; on: Updates.looks-by-itself; toggled => { Updates.toggle(); } }
+    }
+    Setting { title: "Free software"; note: "Licensed under the GNU Affero General Public License, version 3."; TextButton { text: "Source code"; clicked => { Preferences.open-source(); } } }
+    Setting { title: "Dopamine by Digimezzo"; note: "The player Adrenaline grew out of."; }
+    Setting { title: "Sofia Sans and Phosphor"; note: "The typeface and the icons."; }
+}
+
+export component SettingsPage inherits Rectangle {
+    private property <length> index-width: self.width > 760px ? 232px : 180px;
+    private property <[string]> names: ["Library", "Playback", "Equalizer", "Appearance", "Rules", "Detection", "Shortcuts", "About"];
+    private property <[SettingsSection]> sections: [SettingsSection.library, SettingsSection.playback, SettingsSection.equalizer, SettingsSection.appearance, SettingsSection.rules, SettingsSection.detection, SettingsSection.shortcuts, SettingsSection.about];
+
+    VerticalLayout {
+        x: 0;
+        width: root.index-width;
+        alignment: start;
+        for name[index] in root.names: IndexRow {
+            text: name;
+            opened: Preferences.section == root.sections[index];
+            clicked => { Preferences.section = root.sections[index]; }
+        }
+    }
+    Rectangle { x: root.index-width; width: 1px; background: Theme.line; }
+    Rectangle {
+        x: root.index-width + 1px;
+        width: parent.width - self.x;
+        if Preferences.section == SettingsSection.library: LibrarySection { }
+        if Preferences.section == SettingsSection.playback: PlaybackSection { }
+        if Preferences.section == SettingsSection.equalizer: EqualizerPage { }
+        if Preferences.section == SettingsSection.appearance: AppearanceSection { }
+        if Preferences.section == SettingsSection.rules: RulesSection { }
+        if Preferences.section == SettingsSection.detection: DetectionSection { }
+        if Preferences.section == SettingsSection.shortcuts: ShortcutsSection { }
+        if Preferences.section == SettingsSection.about: AboutSection { }
+    }
+}

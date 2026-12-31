@@ -1,0 +1,101 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { IconButton, IndexRow, TextButton, TextField, WayBack } from "widgets.slint";
+import { ListView } from "scrolling.slint";
+import { Groups, Page, Playlists, Preferences, Shell, Songs } from "state.slint";
+import { PageHeader } from "page-header.slint";
+import { SongTable } from "song-table.slint";
+
+component Header inherits PageHeader {
+    covers: Songs.header-covers;
+    in property <bool> has-menu;
+    callback play(bool);
+    callback menu(length, length);
+
+    TextButton { text: "Play"; icon: Icons.play; primary: true; clicked => { root.play(false); } }
+    IconButton { icon: Icons.shuffle; label: "Shuffle"; clicked => { root.play(true); } }
+    if root.has-menu: IconButton { icon: Icons.more; label: "More"; clicked => { root.menu(self.absolute-position.x, self.absolute-position.y + self.height); } }
+}
+
+export component SongsPage inherits Rectangle {
+    SongTable { }
+    if Songs.count == 0: VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        Text { text: Songs.search == "" ? "No music yet" : "Nothing matches"; color: Theme.text; font-family: Theme.display; font-size: 34px; font-weight: 800; horizontal-alignment: center; }
+        Text { text: Songs.search == "" ? "Pick the folder your songs live in. Nothing in it is changed." : "Try fewer words, or a filter such as genre:rock or added:2w."; color: Theme.muted; horizontal-alignment: center; }
+        if Songs.search == "": HorizontalLayout { alignment: center; TextButton { text: "Choose music folder"; primary: true; clicked => { Preferences.add-folder(); } } }
+    }
+}
+
+export component PlaylistPage inherits Rectangle {
+    private property <length> top: Theme.header + (Playlists.smart && !Playlists.builtin ? 48px : 0px);
+
+    Header {
+        y: 0;
+        title: Playlists.name;
+        subtitle: Playlists.description == "" ? Songs.summary : Songs.count == 0 ? Playlists.description : Songs.summary + "  ·  " + Playlists.description;
+        has-menu: !Playlists.builtin;
+        play(shuffled) => { Groups.play-open(shuffled); }
+        menu(x, y) => { Playlists.menu(Playlists.open, x, y); }
+    }
+    if Playlists.smart && !Playlists.builtin: TextField {
+        x: Theme.inset;
+        y: Theme.header + 8px;
+        width: parent.width - 2 * Theme.inset;
+        hint: "genre:rock  year:2010-2020  added:2w  -genre:live";
+        text <=> Playlists.query;
+        edited(text) => { Playlists.query-edited(text); }
+    }
+    SongTable { y: root.top; height: parent.height - root.top; }
+    if Songs.count == 0: Text {
+        width: parent.width - 80px;
+        text: Playlists.builtin ? "This list fills itself as you add and play songs." : Playlists.smart ? "No songs match yet. Combine words and filters above: artist, album, genre, year, rating, plays, bpm, length, format, added, played. A minus sign excludes." : "Drag songs or whole albums onto this playlist, or right-click them anywhere.";
+        color: Theme.muted;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+export component IndexPage inherits Rectangle {
+    private property <length> index-width: self.width > 760px ? 232px : 180px;
+    private property <int> reveals: Groups.reveals;
+    changed reveals => { list.ensure-row-visible(Groups.reveal-row, ScrollBehavior.smooth); }
+
+    list := ListView {
+        place: Groups.place;
+        row-height: Theme.line-row;
+        x: 0;
+        width: root.index-width;
+        height: 100%;
+        for group[index] in Groups.cards: IndexRow {
+            text: group.title;
+            count: group.count;
+            opened: group.opened;
+            current: Groups.current == index;
+            clicked => { if (self.with-control) { Groups.toggle-too(index); } else { Groups.toggle(index); } }
+            double-clicked => { Groups.play(index); }
+            menu(x, y) => { Groups.menu(index, x, y); }
+        }
+    }
+    WayBack {
+        x: 0;
+        width: root.index-width;
+        text: Shell.page == Page.artists ? "Current artist" : Shell.page == Page.genres ? "Current genre" : "Current folder";
+        wanted: Groups.current >= 0;
+        row-y: Groups.current * Theme.line-row + list.content-y;
+        row-height: Theme.line-row;
+        clicked => { list.ensure-row-visible(Groups.current, ScrollBehavior.smooth); }
+    }
+    Rectangle { x: root.index-width; width: 1px; background: Theme.line; }
+    if Groups.open >= 0: Header {
+        x: root.index-width + 1px;
+        y: 0;
+        width: parent.width - root.index-width - 1px;
+        title: Groups.title;
+        subtitle: Songs.summary;
+        play(shuffled) => { Groups.play-open(shuffled); }
+    }
+    if Groups.open >= 0: SongTable { x: root.index-width + 1px; y: Theme.header; width: parent.width - root.index-width - 1px; height: parent.height - Theme.header; }
+    if Groups.count == 0: Text { text: "Nothing matches"; color: Theme.faint; }
+}

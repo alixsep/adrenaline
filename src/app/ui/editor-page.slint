@@ -1,0 +1,274 @@
+import { ListView, ScrollArea } from "scrolling.slint";
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Cover, IconButton, TextButton, TextLine } from "widgets.slint";
+import { PageHeader } from "page-header.slint";
+import { Editor, EditorField, EditorSong, Maintenance, PatternUse } from "state.slint";
+
+component Entry inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <string> hint;
+    in property <bool> changed-here;
+    in property <bool> long;
+    in property <bool> fixed;
+    callback edited(string);
+    callback reverted;
+    callback accepted;
+    public function focus-input() { input.focus(); input.select-all(); }
+
+    private property <length> margin: 10px;
+    private property <length> end: changed-here ? 30px : margin;
+
+    height: root.long ? Math.clamp(input.preferred-height + 14px, Theme.control, 190px) : Theme.control;
+    border-radius: Theme.control-radius;
+    background: root.fixed ? transparent : Theme.raised;
+    border-width: root.fixed ? 0px : 1px;
+    border-color: input.has-focus ? Theme.record : transparent;
+    clip: true;
+
+    changed value => { if (input.text != root.value) { input.text = root.value; } }
+    init => { input.text = root.value; }
+
+    if input.text == "": Text { x: root.margin; y: 0; width: parent.width - 2 * root.margin; height: Theme.control; text: root.hint; color: Theme.faint; overflow: elide; vertical-alignment: center; }
+    scroll := Flickable {
+        x: root.margin;
+        width: parent.width - root.margin - root.end;
+        interactive: root.long;
+        content-height: root.long ? Math.max(input.preferred-height + 14px, root.height) : root.height;
+        input := TextLine {
+            y: root.long ? 7px : 0px;
+            width: 100%;
+            height: root.long ? self.preferred-height : root.height;
+            vertical-alignment: root.long ? top : center;
+            single-line: !root.long;
+            wrap: root.long ? word-wrap : no-wrap;
+            read-only: root.fixed;
+            color: root.fixed ? Theme.muted : Theme.text;
+            accessible-label: root.label;
+            edited => { root.edited(self.text); }
+            accepted => { root.accepted(); }
+            cursor-position-changed(at) => {
+                if (!root.long) { return; }
+                if (at.y + scroll.content-y < 0px) { scroll.content-y = -at.y; }
+                else if (at.y + 30px + scroll.content-y > scroll.height) { scroll.content-y = scroll.height - at.y - 30px; }
+            }
+            key-pressed(event) => {
+                if (event.modifiers.control && event.text == "s") { Editor.save(); return accept; }
+                if (event.modifiers.control && (event.text == Key.DownArrow || event.text == Key.UpArrow)) {
+                    Editor.step(event.text == Key.DownArrow ? 1 : -1);
+                    return accept;
+                }
+                return reject;
+            }
+        }
+    }
+    if root.changed-here: IconButton {
+        x: parent.width - self.width;
+        y: 0;
+        glyph: 13px;
+        icon: Icons.restart;
+        label: "Put " + root.label + " back";
+        clicked => { root.reverted(); }
+    }
+}
+
+component MainField inherits VerticalLayout {
+    in property <int> index;
+    private property <EditorField> field: Editor.main[index];
+    public function focus-input() { entry.focus-input(); }
+    spacing: 5px;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    Text { text: root.field.label; color: root.field.changed ? Theme.record : Theme.muted; font-size: Theme.small; }
+    entry := Entry {
+        label: root.field.label;
+        value: root.field.value;
+        hint: root.field.hint;
+        changed-here: root.field.changed;
+        edited(text) => { Editor.edited(root.index, text); }
+        reverted => { Editor.revert(root.index); }
+        accepted => { Editor.save(); }
+    }
+}
+
+component SongLine inherits Rectangle {
+    in property <EditorSong> song;
+    callback pressed(bool, bool);
+    height: Theme.queue-row;
+    background: song.chosen ? Theme.raised : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: list-item;
+    accessible-label: song.title;
+    accessible-item-selected: song.chosen;
+    if root.song.chosen: Rectangle { x: 0; width: 3px; background: Theme.record; }
+    Text { x: Theme.inset; y: 4px; width: parent.width - 40px; text: root.song.title; color: Theme.text; overflow: elide; }
+    Text { x: Theme.inset; y: 23px; width: parent.width - 40px; text: root.song.name; color: root.song.renamed ? Theme.record : Theme.faint; font-size: Theme.small; overflow: elide; }
+    if root.song.changed: Rectangle { x: parent.width - 20px; width: 8px; height: 8px; border-radius: 4px; background: Theme.record; }
+    touch := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) { root.pressed(event.modifiers.control, event.modifiers.shift); }
+        }
+    }
+}
+
+component PatternStrip inherits Rectangle {
+    height: 92px;
+    background: Theme.pane;
+    VerticalLayout {
+        padding: Theme.inset;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 6px;
+            Text { text: Editor.pattern-use == PatternUse.read ? "File names look like" : "Name files like"; color: Theme.muted; vertical-alignment: center; }
+            Rectangle { width: 4px; }
+            pattern := Entry {
+                horizontal-stretch: 1;
+                label: "Pattern";
+                value: Editor.pattern;
+                edited(text) => { Editor.pattern-edited(text); }
+                accepted => { Editor.apply-pattern(); }
+                init => { self.focus-input(); }
+            }
+            TextButton { text: Editor.pattern-use == PatternUse.read ? "Fill in" : "Rename"; primary: true; clicked => { Editor.apply-pattern(); } }
+            IconButton { icon: Icons.close; glyph: 14px; label: "Close"; clicked => { Editor.close-pattern(); } }
+        }
+        HorizontalLayout {
+            spacing: 2px;
+            alignment: start;
+            for place in Editor.places: TextButton { text: place; quiet: true; clicked => { Editor.pattern-edited(Editor.pattern + place); } }
+            Rectangle { width: 10px; }
+            Text { text: Editor.pattern-result; color: Theme.text; vertical-alignment: center; overflow: elide; }
+        }
+    }
+}
+
+export component EditorPage inherits Rectangle {
+    private property <length> gap: 14px;
+    private property <length> aside: 168px;
+    private property <bool> is-narrow: root.width - root.list-width < 620px;
+    private property <length> list-width: Editor.songs.length < 2 ? 0px : root.width > 980px ? 264px : 204px;
+    private property <length> top: Theme.header + (Editor.pattern-use == PatternUse.none ? 0px : 92px);
+
+    PageHeader {
+        y: 0;
+        title: Editor.heading;
+        subtitle: Maintenance.busy != "" ? Maintenance.busy : Editor.note;
+        TextButton { text: "Tools"; icon: Icons.sliders; clicked => { Editor.tools-menu(self.absolute-position.x, self.absolute-position.y + self.height + 4px); } }
+        TextButton { width: 84px; text: Editor.changed == 0 ? "Close" : "Discard"; clicked => { Editor.cancel(); } }
+        TextButton { width: 132px; text: Editor.changed < 2 ? "Save" : "Save \{Editor.changed} songs"; primary: true; enabled: Editor.changed > 0 && Maintenance.busy == ""; clicked => { Editor.save(); } }
+    }
+    if Editor.pattern-use != PatternUse.none: PatternStrip { y: Theme.header; }
+    if root.list-width > 0px: ListView {
+        place: "editor songs";
+        row-height: Theme.queue-row;
+        x: 0;
+        y: root.top;
+        width: root.list-width;
+        height: parent.height - root.top;
+        for song[index] in Editor.songs: SongLine { song: song; pressed(toggle, extend) => { Editor.choose(index, toggle, extend); } }
+    }
+    if root.list-width > 0px: Rectangle { x: root.list-width; y: root.top; width: 1px; height: parent.height - root.top; background: Theme.line; }
+    ScrollArea {
+        place: "editor";
+        x: root.list-width == 0px ? 0px : root.list-width + 1px;
+        y: root.top;
+        width: parent.width - self.x;
+        height: parent.height - root.top;
+        content-height: form.preferred-height;
+        form := VerticalLayout {
+            y: 0;
+            width: Math.min(parent.width, 1060px);
+            padding: Theme.inset;
+            padding-bottom: 24px;
+            spacing: root.gap;
+            HorizontalLayout {
+                spacing: 22px;
+                VerticalLayout {
+                    width: root.aside;
+                    alignment: start;
+                    spacing: 8px;
+                    Rectangle {
+                        height: root.aside;
+                        Cover { width: 100%; height: 100%; source: Editor.cover; present: Editor.has-cover; }
+                        if Editor.cover-note != "": Text { y: parent.height - self.height - 12px; text: Editor.cover-note; color: Theme.muted; font-size: Theme.small; }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        TextButton { horizontal-stretch: 1; text: Editor.has-cover ? "Change cover" : "Choose cover"; clicked => { Editor.choose-cover(); } }
+                        if Editor.has-cover || Editor.cover-note != "": IconButton { icon: Icons.trash; label: "Remove the cover"; clicked => { Editor.remove-cover(); } }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: start;
+                    spacing: root.gap;
+                    HorizontalLayout { spacing: root.gap; MainField { index: 0; } MainField { index: 1; } }
+                    HorizontalLayout { spacing: root.gap; MainField { index: 2; } MainField { index: 3; } }
+                    if root.is-narrow: MainField { index: 4; }
+                    HorizontalLayout {
+                        spacing: root.gap;
+                        if !root.is-narrow: MainField { preferred-width: 160px; index: 4; }
+                        MainField { preferred-width: 122px; horizontal-stretch: root.is-narrow ? 1 : 0; index: 5; }
+                        MainField { preferred-width: 84px; horizontal-stretch: 0; index: 6; }
+                        MainField { preferred-width: 84px; horizontal-stretch: 0; index: 7; }
+                    }
+                    if Editor.can-rename: VerticalLayout {
+                        spacing: 5px;
+                        Text { text: "File name"; color: Editor.renamed ? Theme.record : Theme.muted; font-size: Theme.small; }
+                        Entry {
+                            label: "File name";
+                            value: Editor.file-name;
+                            changed-here: Editor.renamed;
+                            edited(text) => { Editor.file-name-edited(text); }
+                            reverted => { Editor.file-name-edited(""); }
+                            accepted => { Editor.save(); }
+                        }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            VerticalLayout {
+                spacing: 6px;
+                for field[index] in Editor.more: Rectangle {
+                    private property <int> position: Editor.main.length + index;
+                    height: entry.height;
+                    Text { x: 0; y: 0; width: root.aside; height: Theme.control; text: field.label; color: field.changed ? Theme.record : Theme.muted; overflow: elide; vertical-alignment: center; }
+                    entry := Entry {
+                        x: root.aside + 22px;
+                        y: 0;
+                        width: parent.width - self.x - Theme.control - 6px;
+                        label: field.label;
+                        value: field.value;
+                        hint: field.hint;
+                        changed-here: field.changed;
+                        long: field.long;
+                        fixed: field.fixed;
+                        edited(text) => { Editor.edited(position, text); }
+                        reverted => { Editor.revert(position); }
+                        accepted => { Editor.save(); }
+                        init => { if (position == Editor.new-field) { self.focus-input(); } }
+                    }
+                    IconButton { x: parent.width - self.width; y: 0; glyph: 16px; icon: Icons.trash; label: "Remove " + field.label; clicked => { Editor.remove-field(position); } }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    if !Editor.naming-field: TextButton { text: "Add a field"; icon: Icons.add; clicked => { Editor.add-field-menu(self.absolute-position.x, self.absolute-position.y + self.height + 4px); } }
+                    if Editor.naming-field: Entry {
+                        width: 260px;
+                        label: "Name of the new field";
+                        hint: "Name of the new field";
+                        private property <string> typed;
+                        edited(text) => { self.typed = text; }
+                        accepted => { Editor.add-field(self.typed); }
+                        init => { self.focus-input(); }
+                    }
+                    if Editor.naming-field: IconButton { icon: Icons.close; glyph: 14px; label: "Cancel"; clicked => { Editor.naming-field = false; } }
+                }
+            }
+        }
+    }
+}

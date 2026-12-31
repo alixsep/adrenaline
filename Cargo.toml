@@ -1,0 +1,87 @@
+[package]
+name = "adrenaline"
+version = "1.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+description = "Rust-based native music player for Linux and Windows that keeps your collection in order"
+repository = "https://github.com/alixsep/adrenaline"
+
+[[bin]]
+name = "adrenaline"
+path = "src/app/main.rs"
+
+[workspace]
+members = ["src/app/ui", "src/lib"]
+exclude = ["vendor"]
+
+[workspace.dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+crossbeam-channel = "0.5.17"
+fastrand = "2.5.0"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+rayon = "1.12.0"
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "unstable-winit-030"] }
+tempfile = "3"
+ureq = { version = "3.6.0", features = ["json", "socks-proxy"] }
+url = "2.5.9"
+
+# Version 1.19.1 with https://github.com/slint-ui/slint/commit/495f5482b624
+# and https://github.com/slint-ui/slint/pull/15777, until a release has both.
+[patch.crates-io]
+i-slint-renderer-software = { path = "vendor/i-slint-renderer-software" }
+# Version 0.3.2, which cleared a megabyte of memory before every message it read.
+pulseaudio = { path = "vendor/pulseaudio" }
+
+[dependencies]
+adrenaline-core = { path = "src/lib" }
+adrenaline-ui = { path = "src/app/ui" }
+anyhow = "1.0.105"
+arboard = { version = "3.7.0", default-features = false }
+auto-launch = "0.6.1"
+chrono = { workspace = true }
+crossbeam-channel = { workspace = true }
+directories = "6.0.0"
+fastrand = { workspace = true }
+notify = "9.0.1"
+open = "5.4.5"
+rayon = { workspace = true }
+rfd = "0.18.0"
+slint = { workspace = true }
+ureq = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+tempfile = { workspace = true }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Mostly code that runs once to set the interface up.
+[profile.release.package.adrenaline-ui]
+opt-level = "s"
+
+[build-dependencies]
+winresource = "0.1.34"
+
+[target."cfg(not(windows))".dependencies]
+arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
+ksni = { version = "0.3.9", default-features = false, features = ["async-io", "blocking"] }
+libc = "0.2"
+mpris-server = "0.11.0"
+signal-hook = "0.4.6"
+
+[target."cfg(windows)".dependencies]
+interprocess = "2.4.11"
+tray-icon = { version = "0.29.0", default-features = false }
+windows = { version = "0.62.2", features = ["Data_Xml_Dom", "Foundation", "Media", "Media_Playback", "Storage", "Storage_Streams", "UI_Notifications", "Win32_Foundation", "Win32_System_Console", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell"] }

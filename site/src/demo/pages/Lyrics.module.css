@@ -1,0 +1,76 @@
+.lyrics {
+  overflow: clip;
+  height: 480px;
+  background: var(--pane);
+}
+
+.text {
+  position: relative;
+  padding: 190px min(8%, 96px) 0;
+  transition: translate 0.26s ease-out;
+}
+
+.line,
+.past {
+  display: block;
+  width: 100%;
+  color: var(--faint);
+  font: 800 44px/1.2 var(--display);
+  text-wrap: pretty;
+  transition: color 0.11s;
+}
+
+.past {
+  color: #ffffff30;
+}
+
+.line[aria-current="true"] {
+  color: var(--record);
+}
+
+.line:focus-visible,
+.past:focus-visible {
+  outline-offset: -2px;
+}
+
+.none {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  height: 100%;
+  color: var(--muted);
+  text-align: center;
+}
+
+.none b {
+  color: var(--text);
+  font: 800 34px var(--display);
+}
+
+@media (hover: hover) {
+  .line:hover,
+  .past:hover {
+    color: var(--text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text {
+    transition: none;
+  }
+}
+
+@container window (width < 720px) {
+  .lyrics {
+    height: 400px;
+  }
+
+  .text {
+    padding-inline: var(--inset);
+  }
+
+  .line,
+  .past {
+    font-size: 30px;
+  }
+}

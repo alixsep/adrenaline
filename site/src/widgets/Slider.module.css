@@ -1,0 +1,48 @@
+.slider,
+.range {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--control);
+  background: linear-gradient(currentColor, currentColor) calc(var(--from) / (1 - var(--to) + var(--from)) * 100%) 50% /
+      calc((var(--to) - var(--from)) * 100%) 4px no-repeat,
+    linear-gradient(var(--track, #ffffff24), var(--track, #ffffff24)) 50% / 100% 4px no-repeat;
+}
+
+.slider,
+.range {
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.slider,
+.range input {
+  appearance: none;
+  color: inherit;
+}
+
+.range input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: none;
+  pointer-events: none;
+}
+
+.slider::-webkit-slider-thumb,
+.range input::-webkit-slider-thumb {
+  appearance: none;
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.slider::-moz-range-thumb,
+.range input::-moz-range-thumb {
+  width: 4px;
+  height: 14px;
+  border: 0;
+  border-radius: 2px;
+  background: currentColor;
+}

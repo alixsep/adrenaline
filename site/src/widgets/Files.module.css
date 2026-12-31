@@ -1,0 +1,38 @@
+.files {
+  padding-bottom: 14px;
+  background: var(--record);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 60px;
+  padding: 0 var(--inset);
+  font: 800 24px var(--display);
+}
+
+.files li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 var(--inset);
+}
+
+.files svg {
+  flex: none;
+}
+
+.files span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files .new {
+  background: var(--ink);
+  color: var(--record);
+}

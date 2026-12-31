@@ -1,0 +1,144 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { HintArea, Icon, RangeSlider, Slider, TextButton } from "widgets.slint";
+import { Shadow } from "menu.slint";
+import { Effects } from "state.slint";
+
+component Setting inherits Rectangle {
+    in property <string> label;
+    in property <string> shown;
+    in property <bool> changed;
+    out property <length> line: 38px;
+    out property <length> track-y: line - Theme.slider-track / 2;
+
+    height: 54px;
+    Text { x: 0; y: 4px; text: root.label; color: Theme.text; }
+    Text { x: parent.width - self.width; y: 4px; text: root.shown; color: root.changed ? Theme.record : Theme.faint; }
+}
+
+component Control inherits Setting {
+    in property <float> value;
+    in property <float> step: 0.01;
+    in property <float> rest;
+    callback moved(float);
+
+    changed: root.value != root.rest;
+    Slider { y: root.line - self.height / 2; width: 100%; track: #ffffff24; label: root.label; value: root.value; step: root.step; rest: root.rest; moved(value) => { root.moved(value); } }
+}
+
+component Line inherits Rectangle {
+    background: Effects.linked ? Theme.record : #ffffff24;
+}
+
+/// Ties the two sliders beside it together.
+component Link inherits Rectangle {
+    in property <length> upper;
+    in property <length> lower;
+    private property <length> thin: Math.round(1px / 1phx) * 1phx;
+    private property <length> to-centre: Math.round((Theme.slider-track - thin) / 2phx) * 1phx;
+    private property <length> first: upper + to-centre;
+    private property <length> second: lower + to-centre;
+    private property <length> middle: (first + second) / 2;
+    private property <length> stem: icon.x + icon.width / 2;
+    private property <length> gap: icon.height / 2 + 3px;
+    /// The drawing leaves this much of its square empty on every side.
+    private property <length> bleed: icon.width * 20 / 256;
+
+    width: 25px;
+    accessible-role: button;
+    accessible-label: Effects.linked ? "Pitch follows speed" : "Let pitch follow speed";
+    accessible-action-default => { Effects.toggle-link(); }
+    Line { x: 5px; y: root.first; width: root.stem - self.x; height: root.thin; }
+    Line { x: root.stem; y: root.first; width: root.thin; height: root.middle - root.gap - self.y; }
+    Line { x: root.stem; y: root.middle + root.gap; width: root.thin; height: root.second - self.y; }
+    Line { x: 5px; y: root.second; width: root.stem + root.thin - self.x; height: root.thin; }
+    icon := Icon {
+        x: parent.width - self.width + root.bleed;
+        y: root.middle - self.height / 2;
+        size: 16px;
+        commands: Effects.linked ? Icons.linked : Icons.unlinked;
+        tint: touch.has-hover ? Theme.text : Effects.linked ? Theme.record : Theme.faint;
+        opacity: touch.pressed ? 0.6 : 1;
+    }
+    touch := HintArea {
+        y: root.middle - self.height / 2;
+        height: Theme.control;
+        hint: root.accessible-label;
+        clicked => { Effects.toggle-link(); }
+    }
+}
+
+export component EffectsOverlay inherits Rectangle {
+    private property <length> margin: 8px;
+    TouchArea {
+        clicked => { Effects.open = false; }
+        pointer-event(event) => { if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) { Effects.open = false; } }
+    }
+    Shadow { x: panel.x; y: panel.y; width: panel.width; height: panel.height; }
+    panel := Rectangle {
+        x: Math.max(root.margin, Math.min(Effects.x, root.width - self.width - root.margin));
+        y: Math.max(root.margin, Math.min(Effects.y, root.height - self.height - root.margin));
+        width: 340px;
+        height: rows.preferred-height;
+        background: Theme.raised;
+        TouchArea { scroll-event(event) => { return accept; } }
+        rows := VerticalLayout {
+            padding: Theme.inset;
+            padding-bottom: 4px;
+            HorizontalLayout {
+                padding-bottom: 10px;
+                spacing: 6px;
+                for name[index] in ["Normal", "Slowed + reverb", "Nightcore"]: TextButton { horizontal-stretch: 1; text: name; primary: Effects.preset == index; clicked => { Effects.use-preset(index); } }
+            }
+            Rectangle {
+                height: speed.height + pitch.height;
+                speed := Control {
+                    x: 0;
+                    y: 0;
+                    width: parent.width - link.width;
+                    label: "Speed";
+                    shown: Effects.speed-shown;
+                    value: Effects.speed;
+                    step: Effects.speed-step;
+                    rest: 0.5;
+                    moved(value) => { Effects.set-speed(value); }
+                }
+                pitch := Control {
+                    x: 0;
+                    y: speed.height;
+                    width: speed.width;
+                    label: "Pitch";
+                    shown: Effects.pitch-shown;
+                    value: Effects.pitch;
+                    step: Effects.pitch-step;
+                    rest: 0.5;
+                    moved(value) => { Effects.set-pitch(value); }
+                }
+                link := Link { x: parent.width - self.width; height: 100%; upper: speed.track-y; lower: pitch.y + pitch.track-y; }
+            }
+            Control { label: "Reverb"; shown: Effects.reverb-shown; value: Effects.reverb; moved(value) => { Effects.set-reverb(value); } }
+            if Effects.shows-more: Control { label: "Length"; shown: Effects.length-shown; value: Effects.length; moved(value) => { Effects.set-length(value); } }
+            if Effects.shows-more: Control { label: "Room size"; shown: Effects.size-shown; value: Effects.size; moved(value) => { Effects.set-size(value); } }
+            if Effects.shows-more: Setting {
+                label: "Frequencies";
+                shown: Effects.cuts-shown;
+                changed: Effects.low-cut > 0 || Effects.high-cut < 1;
+                RangeSlider {
+                    y: parent.line - self.height / 2;
+                    width: 100%;
+                    track: #ffffff24;
+                    low: Effects.low-cut;
+                    high: Effects.high-cut;
+                    low-label: "Cut lows";
+                    high-label: "Cut highs";
+                    low-moved(value) => { Effects.set-low-cut(value); }
+                    high-moved(value) => { Effects.set-high-cut(value); }
+                }
+            }
+            HorizontalLayout {
+                alignment: center;
+                TextButton { height: 28px; quiet: true; text: "Advanced"; icon: Effects.shows-more ? Icons.fold : Icons.unfold; clicked => { Effects.shows-more = !Effects.shows-more; } }
+            }
+        }
+    }
+}

@@ -1,0 +1,64 @@
+@rust-attr(derive(Eq, Hash))
+export enum Page { songs, albums, artists, genres, folders, playlist, inbox, checkup, settings, lyrics, editor, statistics, changes }
+
+export global Shell {
+    in property <bool> maximized;
+    in property <bool> mini;
+    callback toggle-mini;
+    callback change-shape;
+    in-out property <bool> bottom-edge-hovered;
+    in-out property <bool> words-open;
+    in-out property <bool> prefers-words;
+    in-out property <bool> deck-open;
+    in property <string> notice;
+    in property <string> notice-action;
+    callback minimize;
+    callback toggle-maximize;
+    callback close;
+    callback drag;
+    callback resize(int);
+    callback notice-accepted;
+    callback scale-changed;
+    callback open-page(Page);
+    in property <bool> loads-every-font;
+    in-out property <Page> page;
+    private property <Page> behind;
+    public pure function lists-songs() -> bool { return !covers-library() && page != Page.albums && page != Page.inbox && page != Page.checkup; }
+    public pure function covers-library() -> bool { return page == Page.settings || page == Page.lyrics || page == Page.editor || page == Page.statistics || page == Page.changes; }
+    public function toggle(cover: Page) {
+        if (page == cover) {
+            page = behind;
+        } else {
+            if (!covers-library()) { behind = page; }
+            page = cover;
+        }
+    }
+    public function uncover(cover: Page) {
+        if (page == cover) { page = behind; }
+    }
+    in-out property <bool> queue-open: true;
+}
+
+/// Turns scrolling over a control into steps: one for every notch of a wheel, or for as long a way on a touchpad.
+export global Wheel {
+    out property <bool> turns-control;
+    private property <length> notch: 60px;
+    private property <length> turned;
+    public function start-swipe() {
+        turns-control = false;
+        turned = 0px;
+    }
+    public function steps(delta: length) -> int {
+        turns-control = true;
+        if (delta == 0) { return 0; }
+        turned = (delta > 0) == (turned > 0) ? turned + delta : delta;
+        let steps = turned > 0 ? Math.floor(turned / notch) : Math.ceil(turned / notch);
+        turned -= steps * notch;
+        return steps;
+    }
+}
+
+export global Places {
+    pure callback left(string) -> float;
+    callback leave(string, float);
+}

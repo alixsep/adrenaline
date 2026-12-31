@@ -1,0 +1,27 @@
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px var(--inset);
+}
+
+.setting > :first-child {
+  flex: 1;
+}
+
+.swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--control-radius);
+}
+
+.swatch[aria-pressed="true"] {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.rest {
+  padding: 24px var(--inset);
+  color: var(--faint);
+}

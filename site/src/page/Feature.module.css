@@ -1,0 +1,27 @@
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 26em);
+  align-items: last baseline;
+  gap: 16px 48px;
+}
+
+.head h2 {
+  margin-left: -0.04em;
+}
+
+.head p {
+  font-size: clamp(18px, 1.6vw, 22px);
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+@media (width < 1000px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .head p {
+    max-width: 26em;
+  }
+}

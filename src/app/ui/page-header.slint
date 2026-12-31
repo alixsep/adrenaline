@@ -1,0 +1,23 @@
+import { Theme } from "theme.slint";
+
+export component PageHeader inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <[image]> covers;
+    private property <length> text-start: covers.length * Theme.header + Theme.inset;
+    private property <length> text-width: actions.x - text-start - Theme.inset;
+
+    height: Theme.header;
+    for cover[index] in root.covers: Image { x: index * Theme.header; y: 0; width: Theme.header; height: Theme.header; source: cover; }
+    Text { x: root.text-start; y: 8px; width: root.text-width; height: 46px; text: root.title; color: Theme.text; font-family: Theme.display; font-size: 42px; font-weight: 800; overflow: elide; vertical-alignment: center; }
+    Text { x: root.text-start; y: 55px; width: root.text-width; text: root.subtitle; color: Theme.muted; overflow: elide; }
+    actions := HorizontalLayout {
+        x: parent.width - self.width - Theme.inset;
+        width: self.preferred-width;
+        height: 100%;
+        cross-axis-alignment: center;
+        alignment: end;
+        spacing: 6px;
+        @children
+    }
+}
