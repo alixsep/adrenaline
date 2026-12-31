@@ -98,11 +98,6 @@ It also has media keys, a tray icon, a timer to stop playing, and support for sc
 
 Measured beside two other players that run on Linux, each with the same 4,049 songs. Less is better everywhere.
 
-![Bars that compare how fast the three players open and read the songs, and how much memory and processor they use](docs/performance.webp)
-
-<details>
-<summary>All numbers, and how they were measured</summary>
-
 | | Adrenaline 1.0.0 | Elisa 26.12.0 | Dopamine 3.0.14 |
 |---|--:|--:|--:|
 | Opens in | **120 ms** | 728 ms | 453 ms |
@@ -117,8 +112,6 @@ Measured beside two other players that run on Linux, each with the same 4,049 so
 These are medians of 5 rounds on 31 December 2026, in a clean session on an Intel Core i7-12700H with Iris Xe graphics,
 Fedora 44 and KWin on Wayland. Memory that programs share is divided between them. The songs were already in the system's
 file cache, so the first reading from a slow disk takes longer. [`benchmarks`](benchmarks) has the scripts to repeat it.
-
-</details>
 
 ## One library on several computers
 
